@@ -1,0 +1,21 @@
+{
+  "name": "markdown-corpus-inventory",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Byte-preserving inventory and migration tooling for the inherited Markdown corpus",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "inventory": "node scripts/inventory-content.mjs",
+    "inventory:check": "node scripts/inventory-content.mjs --check",
+    "test": "node --test"
+  },
+  "files": [
+    "scripts/",
+    "src/",
+    "content/inventory.json",
+    "docs/migration-policy.md"
+  ]
+}
