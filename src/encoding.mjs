@@ -20,3 +20,24 @@ export const ZERO_WIDTH_CHARACTERS = Object.freeze({
 export const ZERO_WIDTH_SET = new Set(
   Object.values(ZERO_WIDTH_CHARACTERS).map((entry) => entry.codePoint)
 );
+
+const NON_CHARACTER_RE = /[\uFDD0-\uFDEF\uFFFE\uFFFF]/u;
+const UTF8_DECODER = new TextDecoder('utf-8', { fatal: true });
+
+/**
+ * Validate strict UTF-8 without mutating or normalizing any bytes.
+ * Throws a descriptive Error when the buffer contains malformed UTF-8.
+ */
+export function assertValidUtf8(bytes, filename = '<buffer>') {
+  if (!Buffer.isBuffer(bytes)) {
+    throw new TypeError(`assertValidUtf8 expects a Buffer for ${filename}`);
+  }
+  try {
+    UTF8_DECODER.decode(bytes);
+  } catch (cause) {
+    throw new Error(`Invalid UTF-8 in ${filename}: ${cause.message}`, { cause });
+  }
+  return true;
+}
+
+/** Return true when the buffer starts with the UTF-8 BOM (EF BB BF). */
