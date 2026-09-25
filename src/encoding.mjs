@@ -41,3 +41,17 @@ export function assertValidUtf8(bytes, filename = '<buffer>') {
 }
 
 /** Return true when the buffer starts with the UTF-8 BOM (EF BB BF). */
+export function hasUtf8Bom(bytes) {
+  return bytes.length >= 3 && bytes.subarray(0, 3).equals(UTF8_BOM);
+}
+
+/** Strip only the leading UTF-8 BOM bytes; never alters content after the BOM. */
+export function stripUtf8Bom(bytes) {
+  return hasUtf8Bom(bytes) ? bytes.subarray(3) : bytes;
+}
+
+/**
+ * Detect leading UTF-8 BOM plus every zero-width / noncharacter code point in
+ * the decoded text. Counts are keyed by uppercase hex code point (e.g. "FEFF",
+ * "200B"). Positions are UTF-16 code-unit offsets, capped at `maxPositions`.
+ */
