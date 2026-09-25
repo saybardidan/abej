@@ -55,3 +55,38 @@ export function stripUtf8Bom(bytes) {
  * the decoded text. Counts are keyed by uppercase hex code point (e.g. "FEFF",
  * "200B"). Positions are UTF-16 code-unit offsets, capped at `maxPositions`.
  */
+export function detectInvisibleCharacters(bytes, { maxPositions = 25 } = {}) {
+  assertValidUtf8(bytes);
+  const text = bytes.toString('utf8');
+  const counts = Object.create(null);
+  const positions = Object.create(null);
+  let total = 0;
+
+  for (let index = 0; index < text.length; index += 1) {
+    const codePoint = text.codePointAt(index);
+    const unit = text[index];
+    if (!ZERO_WIDTH_SET.has(codePoint) && !NON_CHARACTER_RE.test(unit)) {
+      continue;
+    }
+    const key = codePoint.toString(16).toUpperCase().padStart(4, '0');
+    counts[key] = (counts[key] ?? 0) + 1;
+    if (!positions[key]) positions[key] = [];
+    if (positions[key].length < maxPositions) positions[key].push(index);
+    total += 1;
+    if (codePoint > 0xffff) index += 1;
+  }
+
+  return {
+    hasBom: hasUtf8Bom(bytes),
+    hasZeroWidth: total > 0,
+    totalInvisible: total,
+    counts,
+    positions,
+    labels: Object.fromEntries(
+      Object.keys(counts).map((key) => [
+        key,
+        ZERO_WIDTH_CHARACTERS[key]?.label ?? 'UNLISTED INVISIBLE / NONCHARACTER'
+      ])
+    )
+  };
+}
