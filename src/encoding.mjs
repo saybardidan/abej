@@ -90,3 +90,21 @@ export function detectInvisibleCharacters(bytes, { maxPositions = 25 } = {}) {
     )
   };
 }
+
+/** Count CRLF, lone LF, and lone CR line endings in decoded text. */
+export function detectLineEndings(text) {
+  const crlf = (text.match(/\r\n/g) ?? []).length;
+  const lfOnly = (text.match(/(?<!\r)\n/g) ?? []).length;
+  const crOnly = (text.match(/\r(?!\n)/g) ?? []).length;
+  return {
+    crlf,
+    lfOnly,
+    crOnly,
+    dominant: crlf >= lfOnly && crlf >= crOnly ? 'CRLF' : lfOnly >= crOnly ? 'LF' : 'CR'
+  };
+}
+
+/** SHA-256 of the exact file bytes, lowercase hexadecimal. */
+export function sha256Hex(bytes) {
+  return createHash('sha256').update(bytes).digest('hex');
+}
