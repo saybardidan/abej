@@ -40,3 +40,43 @@ export async function listMarkdownFiles(root) {
 }
 
 /** Inspect one Markdown file without modifying its bytes. */
+export async function inspectDocument(root, filename) {
+  const path = join(root, filename);
+  const [bytes, info] = await Promise.all([readFile(path), stat(path)]);
+  assertValidUtf8(bytes, filename);
+
+  const invisible = detectInvisibleCharacters(bytes, { maxPositions: 10 });
+  const decoded = bytes.toString('utf8');
+  const lineEndings = detectLineEndings(decoded);
+  const parsedTitle = parseDocumentFilename(filename);
+
+  if (!parsedTitle) {
+    throw new Error(`Cannot parse Markdown filename: ${filename}`);
+  }
+
+  return {
+    filename,
+    sizeBytes: bytes.length,
+    diskSizeBytes: info.size,
+    sha256: sha256Hex(bytes),
+    encoding: 'utf-8',
+    validUtf8: true,
+    bom: invisible.hasBom,
+    zeroWidth: invisible.counts,
+    zeroWidthLabels: invisible.labels,
+    zeroWidthPositions: invisible.positions,
+    invisibleTotal: invisible.totalInvisible,
+    lineEndings,
+    title: {
+      source: parsedTitle.source,
+      sectionPrefix: parsedTitle.sectionPrefix,
+      headline: parsedTitle.headline,
+      normalizedHeadline: parsedTitle.normalizedHeadline,
+      normalizedStem: parsedTitle.normalizedStem,
+      headlineKey: parsedTitle.headlineKey,
+      stemKey: parsedTitle.stemKey
+    }
+  };
+}
+
+/** Compute a single corpus-level digest from the ordered filename/checksum pairs. */
