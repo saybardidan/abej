@@ -22,3 +22,36 @@ const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = resolve(SCRIPT_DIR, '..');
 const DEFAULT_OUT = join(DEFAULT_ROOT, 'content', 'inventory.json');
 
+function parseArguments(argv) {
+  const options = {
+    root: DEFAULT_ROOT,
+    out: DEFAULT_OUT,
+    check: false,
+    json: false,
+    quiet: false
+  };
+
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === '--check' || arg === '-c') {
+      options.check = true;
+    } else if (arg === '--json' || arg === '-j') {
+      options.json = true;
+    } else if (arg === '--quiet' || arg === '-q') {
+      options.quiet = true;
+    } else if (arg === '--root' || arg === '-r' || arg === '--out' || arg === '-o') {
+      const value = argv[index + 1];
+      if (!value || value.startsWith('-')) {
+        throw new Error(`Missing value for ${arg}`);
+      }
+      options[arg === '--root' || arg === '-r' ? 'root' : 'out'] = resolve(value);
+      index += 1;
+    } else if (arg === '--help' || arg === '-h') {
+      return { help: true };
+    } else {
+      throw new Error(`Unknown option: ${arg}`);
+    }
+  }
+  return options;
+}
+
