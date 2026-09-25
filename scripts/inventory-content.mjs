@@ -92,3 +92,62 @@ function formatReport(inventory, differences) {
   }
   return lines.join('\n') + '\n';
 }
+
+async function main() {
+  let options;
+  try {
+    options = parseArguments(process.argv.slice(2));
+  } catch (error) {
+    process.stderr.write(`Error: ${error.message}\n`);
+    process.exitCode = 2;
+    return;
+  }
+
+  if (options.help) {
+    printUsage();
+    return;
+  }
+
+  const inventory = await buildInventory(options.root);
+  let differences = null;
+
+  if (options.check) {
+    let checkedIn;
+    try {
+      checkedIn = JSON.parse(await readFile(options.out, 'utf8'));
+    } catch (error) {
+      process.stderr.write(`Error: cannot read inventory ${options.out}: ${error.message}\n`);
+      process.exitCode = 1;
+      return;
+    }
+    differences = compareInventories(checkedIn, inventory);
+  } else {
+    await mkdir(dirname(options.out), { recursive: true });
+    const serialized = JSON.stringify(inventory, null, 2) + '\n';
+    await writeFile(options.out, serialized, 'utf8');
+  }
+
+  if (options.json) {
+    process.stdout.write(
+      JSON.stringify(
+        {
+          output: options.out,
+          check: options.check,
+          summary: inventory.summary,
+          corpusDigest: inventory.corpusDigest,
+          differences
+        },
+        null,
+        2
+      ) + '\n'
+    );
+  } else if (!options.quiet) {
+    process.stdout.write(formatReport(inventory, differences));
+  }
+
+  if (differences && differences.length > 0) {
+    process.exitCode = 1;
+  }
+}
+
+await main();
