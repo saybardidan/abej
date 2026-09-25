@@ -55,3 +55,40 @@ function parseArguments(argv) {
   return options;
 }
 
+function printUsage() {
+  process.stdout.write(
+    [
+      'Usage: node scripts/inventory-content.mjs [options]',
+      '',
+      '  -r, --root <dir>   Corpus directory (default: repository root)',
+      '  -o, --out <file>   Inventory JSON output (default: content/inventory.json)',
+      '  -c, --check        Verify existing inventory without writing',
+      '  -j, --json         Emit machine-readable summary',
+      '  -q, --quiet        Suppress human-readable summary',
+      '  -h, --help         Show this help'
+    ].join('\n') + '\n'
+  );
+}
+
+function formatReport(inventory, differences) {
+  const { summary, duplicates, corpusDigest } = inventory;
+  const lines = [
+    `Corpus inventory ${differences ? '(check)' : '(generated)'}`,
+    `  documents:          ${summary.documentCount}`,
+    `  total bytes:        ${summary.totalBytes}`,
+    `  valid UTF-8:        ${summary.validUtf8Count}`,
+    `  BOM files:          ${summary.bomCount}`,
+    `  zero-width files:   ${summary.zeroWidthFileCount}`,
+    `  invisible chars:    ${summary.totalInvisibleCharacters}`,
+    `  line endings:       ${JSON.stringify(summary.lineEndingDistribution)}`,
+    `  identical groups:   ${duplicates.identicalContent.length}`,
+    `  duplicate headlines:${duplicates.duplicateHeadlines.length}`,
+    `  duplicate stems:    ${duplicates.duplicateStems.length}`,
+    `  corpus digest:      ${corpusDigest}`
+  ];
+  if (differences) {
+    lines.push(`  status:             ${differences.length === 0 ? 'OK' : 'DRIFT'}`);
+    for (const difference of differences) lines.push(`    - ${difference}`);
+  }
+  return lines.join('\n') + '\n';
+}
