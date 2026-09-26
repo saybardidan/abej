@@ -158,3 +158,55 @@ export async function buildInventory(root, { corpusLabel = '.' } = {}) {
     }))
   };
 }
+
+/**
+ * Compare an inventory file against a freshly generated one.
+ * Returns a structured list of differences (empty when identical).
+ */
+export function compareInventories(expected, actual) {
+  const differences = [];
+  if (expected.schemaVersion !== actual.schemaVersion) {
+    differences.push('schemaVersion mismatch');
+  }
+  if (expected.corpusDigest !== actual.corpusDigest) {
+    differences.push(
+      `corpusDigest mismatch: expected ${expected.corpusDigest}, actual ${actual.corpusDigest}`
+    );
+  }
+  if (expected.summary?.documentCount !== actual.summary.documentCount) {
+    differences.push(
+      `documentCount mismatch: expected ${expected.summary?.documentCount}, actual ${actual.summary.documentCount}`
+    );
+  }
+
+  const expectedByName = new Map(
+    (expected.documents ?? []).map((doc) => [doc.filename, doc])
+  );
+  const actualByName = new Map(actual.documents.map((doc) => [doc.filename, doc]));
+
+  for (const name of expectedByName.keys()) {
+    if (!actualByName.has(name)) differences.push(`missing document: ${name}`);
+  }
+  for (const name of actualByName.keys()) {
+    if (!expectedByName.has(name)) differences.push(`unexpected document: ${name}`);
+  }
+  for (const [name, before] of expectedByName) {
+    const after = actualByName.get(name);
+    if (!after) continue;
+    if (before.sha256 !== after.sha256) {
+      differences.push(`checksum changed: ${name}`);
+    }
+    if (before.sizeBytes !== after.sizeBytes) {
+      differences.push(`size changed: ${name}`);
+    }
+    if (before.bom !== after.bom) {
+      differences.push(`BOM state changed: ${name}`);
+    }
+    if (JSON.stringify(before.zeroWidth) !== JSON.stringify(after.zeroWidth)) {
+      differences.push(`zero-width counts changed: ${name}`);
+    }
+  }
+  return differences;
+}
+
+export { relative };
