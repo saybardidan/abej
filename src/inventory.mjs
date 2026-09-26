@@ -80,3 +80,81 @@ export async function inspectDocument(root, filename) {
 }
 
 /** Compute a single corpus-level digest from the ordered filename/checksum pairs. */
+export function computeCorpusDigest(records) {
+  const hash = createHash('sha256');
+  for (const record of records) {
+    hash.update(`${record.sha256}  ${record.filename}\n`);
+  }
+  return hash.digest('hex');
+}
+
+/** Build the complete inventory object for a corpus root directory. */
+export async function buildInventory(root, { corpusLabel = '.' } = {}) {
+  const absoluteRoot = resolve(root);
+  const filenames = await listMarkdownFiles(absoluteRoot);
+  const documents = [];
+  for (const filename of filenames) {
+    documents.push(await inspectDocument(absoluteRoot, filename));
+  }
+
+  const duplicates = findDuplicates(documents);
+  const duplicateHeadlineKeys = new Set(
+    duplicates.duplicateHeadlines.map((group) => group.key)
+  );
+  const duplicateStemKeys = new Set(duplicates.duplicateStems.map((group) => group.key));
+  const identicalHashes = new Set(duplicates.identicalContent.map((group) => group.key));
+
+  const lineEndingDistribution = Object.create(null);
+  let totalBytes = 0;
+  let bomCount = 0;
+  let zeroWidthFileCount = 0;
+  let totalInvisibleCharacters = 0;
+  const zeroWidthTotals = Object.create(null);
+
+  for (const doc of documents) {
+    totalBytes += doc.sizeBytes;
+    if (doc.bom) bomCount += 1;
+    if (doc.invisibleTotal > 0) zeroWidthFileCount += 1;
+    totalInvisibleCharacters += doc.invisibleTotal;
+    for (const [code, count] of Object.entries(doc.zeroWidth)) {
+      zeroWidthTotals[code] = (zeroWidthTotals[code] ?? 0) + count;
+    }
+    const dominant = doc.lineEndings.dominant;
+    lineEndingDistribution[dominant] = (lineEndingDistribution[dominant] ?? 0) + 1;
+  }
+
+  const summary = {
+    documentCount: documents.length,
+    totalBytes,
+    validUtf8Count: documents.length,
+    bomCount,
+    zeroWidthFileCount,
+    totalInvisibleCharacters,
+    zeroWidthTotals,
+    lineEndingDistribution,
+    uniqueHeadlines: new Set(documents.map((doc) => doc.title.headlineKey)).size,
+    uniqueSources: new Set(
+      documents.map((doc) => doc.title.source).filter(Boolean)
+    ).size,
+    duplicateContentGroups: duplicates.identicalContent.length,
+    duplicateHeadlineGroups: duplicates.duplicateHeadlines.length,
+    duplicateStemGroups: duplicates.duplicateStems.length
+  };
+
+  return {
+    schemaVersion: INVENTORY_SCHEMA_VERSION,
+    policyVersion: MIGRATION_POLICY_VERSION,
+    corpusLabel,
+    corpusDigest: computeCorpusDigest(documents),
+    summary,
+    duplicates,
+    documents: documents.map((doc) => ({
+      ...doc,
+      flags: {
+        duplicateContent: identicalHashes.has(doc.sha256),
+        duplicateHeadline: duplicateHeadlineKeys.has(doc.title.headlineKey),
+        duplicateStem: duplicateStemKeys.has(doc.title.stemKey)
+      }
+    }))
+  };
+}
