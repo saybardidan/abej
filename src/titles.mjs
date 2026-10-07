@@ -16,3 +16,20 @@ const MARKDOWN_EXTENSION_RE = /\.md$/i;
 const SEPARATOR_RE = /[：:｜|]/;
 
 /** Remove all zero-width code points and collapse whitespace for comparison. */
+export function normalizeTitle(value) {
+  let cleaned = '';
+  for (const char of String(value)) {
+    if (!ZERO_WIDTH_SET.has(char.codePointAt(0))) cleaned += char;
+  }
+  return cleaned.replace(/\s+/gu, ' ').trim();
+}
+
+/** Stable lowercase grouping key derived from a normalized title. */
+export function titleKey(value) {
+  return normalizeTitle(value).toLocaleLowerCase('en-US');
+}
+
+/**
+ * Parse a Markdown filename into structural components without altering it.
+ * Returns null when the filename has no .md extension.
+ */
