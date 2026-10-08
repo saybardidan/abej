@@ -33,3 +33,29 @@ export function titleKey(value) {
  * Parse a Markdown filename into structural components without altering it.
  * Returns null when the filename has no .md extension.
  */
+export function parseDocumentFilename(filename) {
+  if (!MARKDOWN_EXTENSION_RE.test(filename)) return null;
+
+  const stem = filename.replace(MARKDOWN_EXTENSION_RE, '');
+  const sourceDelimiter = stem.lastIndexOf('--');
+  const headlinePart = sourceDelimiter >= 0 ? stem.slice(0, sourceDelimiter) : stem;
+  const source = sourceDelimiter >= 0 ? stem.slice(sourceDelimiter + 2) : '';
+
+  const separatorMatch = SEPARATOR_RE.exec(headlinePart);
+  const sectionPrefix = separatorMatch ? headlinePart.slice(0, separatorMatch.index) : '';
+  const headline = separatorMatch
+    ? headlinePart.slice(separatorMatch.index + 1)
+    : headlinePart;
+
+  return {
+    filename,
+    stem,
+    source,
+    sectionPrefix,
+    headline,
+    normalizedHeadline: normalizeTitle(headline),
+    normalizedStem: normalizeTitle(stem),
+    headlineKey: titleKey(headline),
+    stemKey: titleKey(stem)
+  };
+}
