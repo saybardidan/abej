@@ -59,3 +59,9 @@ export function parseDocumentFilename(filename) {
     stemKey: titleKey(stem)
   };
 }
+
+/**
+ * Group inventory records by duplicate criteria.
+ * Returns exact byte duplicates (sha256), normalized headline duplicates, and
+ * normalized stem duplicates. Every array contains sorted filenames.
+ */
