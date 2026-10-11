@@ -65,3 +65,34 @@ export function parseDocumentFilename(filename) {
  * Returns exact byte duplicates (sha256), normalized headline duplicates, and
  * normalized stem duplicates. Every array contains sorted filenames.
  */
+export function findDuplicates(records) {
+  const byHash = new Map();
+  const byHeadline = new Map();
+  const byStem = new Map();
+
+  for (const record of records) {
+    const title = record.title ?? record.parsedTitle;
+    if (!title) {
+      throw new Error(`Missing parsed title for record: ${record.filename}`);
+    }
+    const push = (map, key) => {
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(record.filename);
+    };
+    push(byHash, record.sha256);
+    push(byHeadline, title.headlineKey);
+    push(byStem, title.stemKey);
+  }
+
+  const collect = (map, extra = () => true) =>
+    [...map.entries()]
+      .filter(([, names]) => names.length > 1 && extra(names))
+      .map(([key, names]) => ({ key, filenames: [...names].sort() }))
+      .sort((a, b) => a.key.localeCompare(b.key));
+
+  return {
+    identicalContent: collect(byHash),
+    duplicateHeadlines: collect(byHeadline),
+    duplicateStems: collect(byStem)
+  };
+}
