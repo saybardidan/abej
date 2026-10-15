@@ -25,3 +25,20 @@ test('BOM detection and stripping only touch the leading three bytes', () => {
   assert.deepEqual(stripUtf8Bom(withBom), body);
   assert.deepEqual(stripUtf8Bom(body), body);
 });
+
+test('detectInvisibleCharacters counts BOM and zero-width characters with bounded offsets', () => {
+  const text = 'A\uFEFFB\u200BC\u200BD\u2060E\u180EF';
+  const result = detectInvisibleCharacters(Buffer.from(text, 'utf8'), { maxPositions: 2 });
+  assert.equal(result.hasBom, false);
+  assert.equal(result.hasZeroWidth, true);
+  assert.equal(result.totalInvisible, 5);
+  assert.deepEqual(result.counts, {
+    FEFF: 1,
+    '200B': 1,
+    '200C': 1,
+    '2060': 1,
+    '180E': 1
+  });
+  assert.equal(result.labels['200B'], 'ZERO WIDTH SPACE');
+  assert.deepEqual(result.positions.FEFF, [1]);
+});
