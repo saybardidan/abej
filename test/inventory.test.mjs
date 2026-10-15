@@ -125,3 +125,33 @@ test('computeCorpusDigest changes when filename or checksum changes', () => {
   assert.notEqual(computeCorpusDigest(a), computeCorpusDigest(b));
   assert.notEqual(computeCorpusDigest(a), computeCorpusDigest(c));
 });
+
+test('CLI --check passes on clean corpus and exits 1 on content drift without writing', async () => {
+  await withCorpus({ 'a.md': 'original\r\n' }, async (root) => {
+    const out = join(root, 'content', 'inventory.json');
+    const { stdout: gen } = await execFileAsync(process.execPath, [CLI, '--root', root, '--out', out, '--json']);
+    assert.equal(JSON.parse(gen).summary.documentCount, 1);
+    const before = await readFile(out, 'utf8');
+
+    await execFileAsync(process.execPath, [CLI, '--root', root, '--out', out, '--check']);
+    assert.equal(await readFile(out, 'utf8'), before);
+
+    await writeFile(join(root, 'a.md'), 'modified\r\n', 'utf8');
+    await assert.rejects(
+      execFileAsync(process.execPath, [CLI, '--root', root, '--out', out, '--check']),
+      (error) => error.code === 1 && /checksum changed: a\.md/.test(error.stderr)
+    );
+    assert.equal(await readFile(out, 'utf8'), before, '--check must never modify the inventory');
+  });
+});
+
+test('CLI validates unknown options and missing option values', async () => {
+  await assert.rejects(
+    execFileAsync(process.execPath, [CLI, '--unknown']),
+    (error) => error.code === 2 && /Unknown option/.test(error.stderr)
+  );
+  await assert.rejects(
+    execFileAsync(process.execPath, [CLI, '--root']),
+    (error) => error.code === 2 && /Missing value/.test(error.stderr)
+  );
+});
