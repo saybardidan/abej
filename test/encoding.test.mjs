@@ -56,3 +56,21 @@ test('detectInvisibleCharacters caps position list length', () => {
   assert.equal(result.counts['200B'], 40);
   assert.equal(result.positions['200B'].length, 5);
 });
+
+test('detectLineEndings identifies dominant line endings', () => {
+  assert.deepEqual(detectLineEndings('a\r\nb\r\nc\n'), {
+    crlf: 2,
+    lfOnly: 1,
+    crOnly: 0,
+    dominant: 'CRLF'
+  });
+  assert.equal(detectLineEndings('a\nb\nc').dominant, 'LF');
+  assert.equal(detectLineEndings('a\rb\rc').dominant, 'CR');
+});
+
+test('sha256Hex returns known digest of exact bytes', () => {
+  assert.equal(
+    sha256Hex(Buffer.from('abc', 'utf8')),
+    'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+  );
+});
