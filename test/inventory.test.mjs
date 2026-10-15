@@ -31,3 +31,35 @@ async function withCorpus(files, callback) {
     await rm(root, { recursive: true, force: true });
   }
 }
+
+test('listMarkdownFiles returns only top-level .md files in deterministic order', async () => {
+  await withCorpus(
+    {
+      'b.md': 'b',
+      'a.md': 'a',
+      'C.MD': 'c',
+      'ignored.txt': 'x',
+      'sub/nested.md': 'n'
+    },
+    async (root) => {
+      assert.deepEqual(await listMarkdownFiles(root), ['C.MD', 'a.md', 'b.md']);
+    }
+  );
+});
+
+test('inspectDocument preserves exact byte size, checksum, BOM, and zero-width counts', async () => {
+  const bom = Buffer.from([0xef, 0xbb, 0xbf]);
+  const body = Buffer.from('2026第一解码：快\uFEFF3计划--甲财经.md body\r\n', 'utf8');
+  await withCorpus(
+    { '2026第一解码：快\uFEFF3计划--甲财经.md': Buffer.concat([bom, body]) },
+    async (root) => {
+      const record = await inspectDocument(root, '2026第一解码：快\uFEFF3计划--甲财经.md');
+      assert.equal(record.sizeBytes, bom.length + body.length);
+      assert.equal(record.sha256.length, 64);
+      assert.equal(record.bom, true);
+      assert.equal(record.zeroWidth.FEFF, 2);
+      assert.equal(record.lineEndings.dominant, 'CRLF');
+      assert.equal(record.title.source, '甲财经');
+    }
+  );
+});
