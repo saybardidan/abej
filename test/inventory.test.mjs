@@ -63,3 +63,30 @@ test('inspectDocument preserves exact byte size, checksum, BOM, and zero-width c
     }
   );
 });
+
+test('buildInventory detects duplicate content and duplicate headlines across BOM variants', async () => {
+  const body = Buffer.from('2026第一解码：快\uFEFF3计划--甲财经.md body\r\n', 'utf8');
+  await withCorpus(
+    {
+      '2026第一解码：快\uFEFF3计划--甲财经.md': body,
+      '2026第一解码：快3计划--乙财经.md': body,
+      '2027科普盘点：快\uFEFF3计划--丙财经.md': Buffer.from('different\r\n', 'utf8')
+    },
+    async (root) => {
+      const inventory = await buildInventory(root, { corpusLabel: 'fixture' });
+      assert.equal(inventory.schemaVersion, INVENTORY_SCHEMA_VERSION);
+      assert.equal(inventory.summary.documentCount, 3);
+      assert.equal(inventory.summary.bomCount, 0);
+      assert.equal(inventory.summary.zeroWidthFileCount, 2);
+      assert.equal(inventory.duplicates.identicalContent.length, 1);
+      assert.equal(inventory.duplicates.duplicateHeadlines.length, 1);
+      assert.equal(inventory.duplicates.duplicateHeadlines[0].filenames.length, 3);
+      const actual = await buildInventory(root, { corpusLabel: 'fixture' });
+      assert.equal(
+        JSON.stringify(inventory),
+        JSON.stringify(actual),
+        'inventory generation must be deterministic'
+      );
+    }
+  );
+});
