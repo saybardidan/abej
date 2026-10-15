@@ -90,3 +90,38 @@ test('buildInventory detects duplicate content and duplicate headlines across BO
     }
   );
 });
+
+test('compareInventories reports checksum, size, BOM, and filename drift', () => {
+  const baseline = {
+    schemaVersion: INVENTORY_SCHEMA_VERSION,
+    corpusDigest: 'a',
+    summary: { documentCount: 1 },
+    documents: [
+      { filename: 'a.md', sha256: 'h1', sizeBytes: 10, bom: false, zeroWidth: {} }
+    ]
+  };
+  assert.deepEqual(compareInventories(baseline, baseline), []);
+
+  const drifted = {
+    schemaVersion: INVENTORY_SCHEMA_VERSION,
+    corpusDigest: 'b',
+    summary: { documentCount: 1 },
+    documents: [
+      { filename: 'a.md', sha256: 'h2', sizeBytes: 12, bom: true, zeroWidth: { FEFF: 1 } }
+    ]
+  };
+  const differences = compareInventories(baseline, drifted);
+  assert.ok(differences.includes('corpusDigest mismatch: expected a, actual b'));
+  assert.ok(differences.includes('checksum changed: a.md'));
+  assert.ok(differences.includes('size changed: a.md'));
+  assert.ok(differences.includes('BOM state changed: a.md'));
+  assert.ok(differences.includes('zero-width counts changed: a.md'));
+});
+
+test('computeCorpusDigest changes when filename or checksum changes', () => {
+  const a = [{ filename: 'a.md', sha256: 'x' }];
+  const b = [{ filename: 'b.md', sha256: 'x' }];
+  const c = [{ filename: 'a.md', sha256: 'y' }];
+  assert.notEqual(computeCorpusDigest(a), computeCorpusDigest(b));
+  assert.notEqual(computeCorpusDigest(a), computeCorpusDigest(c));
+});
