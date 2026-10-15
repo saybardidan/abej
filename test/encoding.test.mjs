@@ -42,3 +42,17 @@ test('detectInvisibleCharacters counts BOM and zero-width characters with bounde
   assert.equal(result.labels['200B'], 'ZERO WIDTH SPACE');
   assert.deepEqual(result.positions.FEFF, [1]);
 });
+
+test('detectInvisibleCharacters distinguishes leading BOM bytes from interior FEFF', () => {
+  const bytes = Buffer.concat([UTF8_BOM, Buffer.from('快\uFEFF3', 'utf8')]);
+  const result = detectInvisibleCharacters(bytes);
+  assert.equal(result.hasBom, true);
+  assert.equal(result.counts.FEFF, 2);
+});
+
+test('detectInvisibleCharacters caps position list length', () => {
+  const bytes = Buffer.from('\u200B'.repeat(40), 'utf8');
+  const result = detectInvisibleCharacters(bytes, { maxPositions: 5 });
+  assert.equal(result.counts['200B'], 40);
+  assert.equal(result.positions['200B'].length, 5);
+});
