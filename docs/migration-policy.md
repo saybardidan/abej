@@ -16,3 +16,12 @@ refactoring milestones.
 - Every inventory record stores the SHA-256 checksum of the exact on-disk bytes,
   including any UTF-8 BOM and CRLF line endings.
 
+## 2. Encoding and invisible-character policy
+
+- All corpus files are validated as strict UTF-8 using a fatal decoder.
+- Detection is separate from remediation: BOM (`EF BB BF`), `U+FEFF`, `U+200B`,
+  `U+200C`, `U+200D`, `U+2060`, `U+180E`, and Unicode noncharacters are recorded
+  with counts and bounded UTF-16 offsets.
+- Normalization helpers (`normalizeTitle`, `titleKey`) are used **only** for
+  duplicate-title grouping and reporting; they never alter source files.
+
