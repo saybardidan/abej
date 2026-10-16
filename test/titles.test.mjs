@@ -52,3 +52,10 @@ test('findDuplicates groups by exact bytes, normalized headline, and normalized 
   assert.equal(result.duplicateHeadlines[0].filenames.length, 3);
   assert.equal(result.duplicateStems.length, 0);
 });
+
+test('findDuplicates rejects records lacking parsed title', () => {
+  assert.throws(
+    () => findDuplicates([{ filename: 'a.md', sha256: 'x' }]),
+    /Missing parsed title/
+  );
+});
