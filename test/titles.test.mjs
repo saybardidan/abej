@@ -22,3 +22,33 @@ test('parseDocumentFilename extracts headline, prefix, and source', () => {
 
   assert.equal(parseDocumentFilename('notes.txt'), null);
 });
+
+test('findDuplicates groups by exact bytes, normalized headline, and normalized stem', () => {
+  const records = [
+    {
+      filename: '2026第一解码：快\uFEFF3计划--甲财经.md',
+      sha256: 'aaa',
+      title: { headlineKey: '快3计划', stemKey: '2026第一解码：快3计划--甲财经' }
+    },
+    {
+      filename: '2026第一解码：快3计划--乙财经.md',
+      sha256: 'aaa',
+      title: { headlineKey: '快3计划', stemKey: '2026第一解码：快3计划--乙财经' }
+    },
+    {
+      filename: '2027科普盘点：快\uFEFF3计划--丙财经.md',
+      sha256: 'bbb',
+      title: { headlineKey: '快3计划', stemKey: '2027科普盘点：快3计划--丙财经' }
+    }
+  ];
+
+  const result = findDuplicates(records);
+  assert.equal(result.identicalContent.length, 1);
+  assert.deepEqual(result.identicalContent[0].filenames, [
+    '2026第一解码：快\uFEFF3计划--甲财经.md',
+    '2026第一解码：快3计划--乙财经.md'
+  ]);
+  assert.equal(result.duplicateHeadlines.length, 1);
+  assert.equal(result.duplicateHeadlines[0].filenames.length, 3);
+  assert.equal(result.duplicateStems.length, 0);
+});
