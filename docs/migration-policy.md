@@ -57,3 +57,13 @@ README.md                       usage documentation
 CHANGELOG.md                    dated change log
 ```
 
+## 6. Future milestones
+
+Any future cleanup (canonical naming, BOM/zero-width removal, content
+restructuring, deduplication) must:
+
+1. Run `npm run inventory:check` to confirm a clean baseline.
+2. Perform transforms through versioned scripts under `scripts/`.
+3. Produce a mapping of old to new filenames with before/after checksums.
+4. Update `content/inventory.json`, `README.md`, and `CHANGELOG.md` in the same
+   change set.
