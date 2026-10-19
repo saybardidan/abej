@@ -37,3 +37,23 @@ Three independent duplicate dimensions are reported:
 Duplicate groups are advisory. Deduplication, renaming, or merging is deferred
 to later milestones and must be preceded by an explicit checksum-checked plan.
 
+## 4. Determinism and verification
+
+- Inventories are sorted by code point and serialized with stable 2-space JSON.
+- `corpusDigest` is SHA-256 over the ordered `sha256  filename\n` lines and
+  detects both content drift and filename changes.
+- `npm run inventory:check` compares the checked-in `content/inventory.json`
+  against a live scan and exits non-zero on any difference, without writing.
+
+## 5. Target layout
+
+```text
+scripts/inventory-content.mjs   CLI inventory generator / verifier
+src/                            reusable, dependency-free inventory modules
+content/inventory.json          checked-in baseline snapshot
+docs/migration-policy.md        this policy
+test/                           unit and integration tests
+README.md                       usage documentation
+CHANGELOG.md                    dated change log
+```
+
