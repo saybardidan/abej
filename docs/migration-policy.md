@@ -25,3 +25,15 @@ refactoring milestones.
 - Normalization helpers (`normalizeTitle`, `titleKey`) are used **only** for
   duplicate-title grouping and reporting; they never alter source files.
 
+## 3. Duplicate policy
+
+Three independent duplicate dimensions are reported:
+
+1. `identicalContent` — exact SHA-256 byte equality.
+2. `duplicateHeadlines` — normalized headline (text between the first `：`/`｜`
+   separator and the `--source` suffix) equality.
+3. `duplicateStems` — normalized full filename stem equality.
+
+Duplicate groups are advisory. Deduplication, renaming, or merging is deferred
+to later milestones and must be preceded by an explicit checksum-checked plan.
+
