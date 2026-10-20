@@ -25,3 +25,32 @@ document body**.
 The inventory is corpus-driven: it discovers top-level `*.md` files at run time
 rather than assuming a fixed count. Re-run the generator after any corpus change.
 
+## Requirements
+
+- Node.js >= 22 (ESM, built-in `node --test`). No npm dependencies.
+
+## Usage
+
+```bash
+npm run inventory          # regenerate content/inventory.json
+npm run inventory:check    # verify checked-in inventory against disk (read-only)
+npm test                   # run unit and CLI integration tests
+```
+
+Direct CLI options:
+
+```bash
+node scripts/inventory-content.mjs [--root <dir>] [--out <file>] [--check] [--json] [--quiet]
+```
+
+- `--root` / `-r`: directory to scan (default: repository root).
+- `--out` / `-o`: inventory JSON path (default: `content/inventory.json`).
+- `--check` / `-c`: compare against existing JSON and exit non-zero on drift;
+  never writes.
+- `--json` / `-j`: emit machine-readable summary to stdout.
+- `--quiet` / `-q`: suppress human-readable summary.
+- `--help` / `-h`: show usage.
+
+Exit codes: `0` success, `1` drift or unreadable inventory in `--check`, `2`
+invalid CLI arguments.
+
