@@ -54,3 +54,15 @@ node scripts/inventory-content.mjs [--root <dir>] [--out <file>] [--check] [--js
 Exit codes: `0` success, `1` drift or unreadable inventory in `--check`, `2`
 invalid CLI arguments.
 
+## Project layout
+
+```text
+scripts/inventory-content.mjs   CLI inventory generator / verifier
+src/encoding.mjs                UTF-8 validation, BOM & zero-width detection, SHA-256
+src/titles.mjs                  filename parsing, normalization, duplicate grouping
+src/inventory.mjs               corpus scanning, inventory building, drift comparison
+content/inventory.json          checked-in baseline snapshot
+docs/migration-policy.md        non-destructive migration rules
+test/                           unit + CLI integration tests
+```
+
