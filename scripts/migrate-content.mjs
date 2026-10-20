@@ -83,3 +83,21 @@ function parseArguments(argv) {
   }
   return options;
 }
+
+function printUsage() {
+  process.stdout.write(
+    [
+      'Usage: node scripts/migrate-content.mjs <migrate|verify|rollback|plan> [options]',
+      '',
+      '  -r, --root <dir>        Corpus root (default: repository root)',
+      '  -t, --taxonomy <file>   Category taxonomy JSON',
+      '  -d, --corpus-dir <dir>  Migrated corpus directory (default: content/corpus)',
+      '  -m, --manifest <file>   Manifest JSON path (default: content/manifest.json)',
+      '      --active           Set archived: false in generated frontmatter',
+      '  -j, --json             Emit machine-readable result',
+      '  -q, --quiet            Suppress human-readable summary',
+      '  -h, --help             Show this help'
+    ].join('\n') + '\n'
+  );
+}
+
