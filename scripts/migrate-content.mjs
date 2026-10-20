@@ -101,3 +101,89 @@ function printUsage() {
   );
 }
 
+async function main() {
+  let options;
+  try {
+    options = parseArguments(process.argv.slice(2));
+  } catch (error) {
+    process.stderr.write(`Error: ${error.message}\n`);
+    process.exitCode = 2;
+    return;
+  }
+  if (options.help) {
+    printUsage();
+    return;
+  }
+
+  const root = resolve(options.root);
+  let result;
+  try {
+    if (options.command === 'plan') {
+      const { manifest } = await planMigration(root, {
+        taxonomyPath: options.taxonomy,
+        corpusDir: options.corpusDir,
+        archived: options.archived
+      });
+      result = { command: 'plan', manifest };
+    } else if (options.command === 'migrate') {
+      const { manifest } = await migrateContent(root, {
+        taxonomyPath: options.taxonomy,
+        corpusDir: options.corpusDir,
+        manifestPath: options.manifest,
+        archived: options.archived
+      });
+      result = { command: 'migrate', manifest };
+    } else if (options.command === 'verify') {
+      const problems = await verifyMigration(root, { manifestPath: options.manifest });
+      let manifest = null;
+      try {
+        manifest = validateManifest(JSON.parse(
+          await readFile(resolve(root, options.manifest), 'utf8')
+        ));
+      } catch {
+        // Problems already describe the unreadable manifest.
+      }
+      result = { command: 'verify', ok: problems.length === 0, problems, manifest };
+    } else if (options.command === 'rollback') {
+      const { restored } = await rollbackContent(root, { manifestPath: options.manifest });
+      result = { command: 'rollback', restored };
+    }
+  } catch (error) {
+    process.stderr.write(`Error: ${error.message}\n`);
+    process.exitCode = 1;
+    return;
+  }
+
+  if (options.json) {
+    const payload = result.command === 'verify'
+      ? { command: result.command, ok: result.ok, problems: result.problems, summary: result.manifest?.summary ?? null }
+      : { command: result.command, summary: result.manifest.summary, corpusDigest: result.manifest.corpusDigest, restored: result.restored ?? null };
+    process.stdout.write(JSON.stringify(payload, null, 2) + '\n');
+  } else if (!options.quiet) {
+    if (result.command === 'verify') {
+      process.stdout.write(
+        result.ok
+          ? 'Migration verification OK\n'
+          : `Migration verification FAILED (${result.problems.length} problem(s))\n` +
+            result.problems.map((p) => `  - ${p}`).join('\n') + '\n'
+      );
+    } else if (result.command === 'rollback') {
+      process.stdout.write(`Rollback complete: ${result.restored} document(s) restored\n`);
+    } else {
+      const { summary, corpusDigest } = result.manifest;
+      process.stdout.write(
+        [
+          `Migration ${result.command}: ${summary.documentCount} document(s), ${summary.totalBytes} bytes`,
+          `  categories: ${JSON.stringify(summary.categoryCounts)}`,
+          `  corpus digest: ${corpusDigest}`
+        ].join('\n') + '\n'
+      );
+    }
+  }
+
+  if (result.command === 'verify' && !result.ok) {
+    process.exitCode = 1;
+  }
+}
+
+await main();
