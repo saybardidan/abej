@@ -1,0 +1,37 @@
+{
+  "schemaVersion": "1.0.0",
+  "description": "Category taxonomy for the inherited Markdown corpus, derived from observed filename prefixes and source suffixes. Rules are evaluated in order; the first match wins.",
+  "fallbackCategory": "general",
+  "rules": [
+    {
+      "id": "official",
+      "label": "Official & Announcements",
+      "description": "Official notices, bulletins, standards, and authoritative columns.",
+      "prefixPatterns": ["^202[67]官方", "^202[67]重大(公告|指导|风险)", "^202[67]权威精选", "^202[67]标杆专刊", "^202[67]指南", "^202[67]系统手册"]
+    },
+    {
+      "id": "rankings",
+      "label": "Rankings & Lists",
+      "description": "Lists, charts, checklists, and curated selections.",
+      "prefixPatterns": ["榜", "名单", "清单", "名录", "合集", "汇总", "辑录", "类辑", "索引", "记录", "收录", "提要", "一览", "要览"]
+    },
+    {
+      "id": "education",
+      "label": "Education & Guides",
+      "description": "Tutorials, primers, manuals, and step-by-step guides.",
+      "prefixPatterns": ["^202[67](科普|百科|秒懂|学堂|知识|入门|通俗|快速科普|深度科普|生活科普|能源科普|生物科普|普及|教学|指南|教程|课堂|手册|训练营)", "指南", "教程", "手册", "教学", "课堂", "讲堂", "必修|必读|必看"]
+    },
+    {
+      "id": "analysis",
+      "label": "Analysis & Insight",
+      "description": "Editorial analysis, forecasts, reviews, and research commentary.",
+      "prefixPatterns": ["^202[67](第一|深度|前沿|专业|全面|核心|财富|财经|投资|商业|观点|逻辑|趋势|研判|观察|洞见|洞察|透视|解析|析理|解读|解码|论著|论点|评|简报|简评|快评|播报|周报|日报|月报|年度|本周|本月|每日|每周|今日|时览|瞭望|远瞻|展望|盘点|讨论|省思|探索|溯源|演变|沿革|变局|态势|格局|现实|现象|肌理|内里|内核|细节|素材|因果|主张|事态|环境|境况|方向|行业|市场|网络|舆情|头条|焦点|热点|热门|爆点|独家|玩家|精准|稳健|高效|品质|全域|全民|价值|智慧|实战|经验|资料|精品|精选|权威|最新|必看|必读|重点|进阶|提升|数据|统计|指南|技术|科学|科技|生活|健康|教育|彩民|娱乐|人文|商业|时代|未来|地球|世界|国内|国际)", "析理|洞观|透察|勘辨|剖断|诠断|衡评|审辨|审度|遥瞻|甄断|抽绎|铺述|摭叙|体察|静察|管窥|抉微|瞭望|省览|简报|解读|解析|观察|洞察|评论|评述", "^202[67]秒懂"]
+    },
+    {
+      "id": "community",
+      "label": "Community & Social",
+      "description": "Social channels, groups, mentor programs, and interactive features.",
+      "prefixPatterns": ["社群|交流群|聊天室|导师|qq|QQ|微博|访谈|实录|纪行|札记|见闻|动态|追踪|新报|晚报|晨报|快讯|速报|速递|资讯|订阅|投票|竞赛|活动", "社区|互动|群"]
+    }
+  ]
+}
