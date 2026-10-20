@@ -36,3 +36,50 @@ const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = resolve(SCRIPT_DIR, '..');
 const COMMANDS = new Set(['migrate', 'verify', 'rollback', 'plan']);
 
+function parseArguments(argv) {
+  const options = {
+    command: null,
+    root: DEFAULT_ROOT,
+    taxonomy: DEFAULT_TAXONOMY_PATH,
+    corpusDir: DEFAULT_CORPUS_DIR,
+    manifest: DEFAULT_MANIFEST_PATH,
+    archived: true,
+    json: false,
+    quiet: false,
+    help: false
+  };
+
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (!options.command && !arg.startsWith('-')) {
+      if (!COMMANDS.has(arg)) {
+        throw new Error(`Unknown command: ${arg}`);
+      }
+      options.command = arg;
+    } else if (arg === '--help' || arg === '-h') {
+      options.help = true;
+    } else if (arg === '--json' || arg === '-j') {
+      options.json = true;
+    } else if (arg === '--quiet' || arg === '-q') {
+      options.quiet = true;
+    } else if (arg === '--active') {
+      options.archived = false;
+    } else if (['--root', '-r', '--taxonomy', '-t', '--corpus-dir', '-d', '--manifest', '-m'].includes(arg)) {
+      const value = argv[index + 1];
+      if (!value || value.startsWith('-')) {
+        throw new Error(`Missing value for ${arg}`);
+      }
+      const key = arg === '--root' || arg === '-r' ? 'root'
+        : arg === '--taxonomy' || arg === '-t' ? 'taxonomy'
+        : arg === '--corpus-dir' || arg === '-d' ? 'corpusDir' : 'manifest';
+      options[key] = key === 'taxonomy' ? resolve(value) : value;
+      index += 1;
+    } else {
+      throw new Error(`Unknown option: ${arg}`);
+    }
+  }
+  if (!options.help && !options.command) {
+    throw new Error('Missing command (migrate|verify|rollback|plan)');
+  }
+  return options;
+}
