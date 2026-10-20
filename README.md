@@ -66,3 +66,46 @@ docs/migration-policy.md        non-destructive migration rules
 test/                           unit + CLI integration tests
 ```
 
+## Inventory JSON shape
+
+```json
+{
+  "schemaVersion": "1.0.0",
+  "policyVersion": "1.0.0",
+  "corpusLabel": ".",
+  "corpusDigest": "<sha256 over ordered sha256 + filename lines>",
+  "summary": { "...": "..." },
+  "duplicates": {
+    "identicalContent": [],
+    "duplicateHeadlines": [],
+    "duplicateStems": []
+  },
+  "documents": [
+    {
+      "filename": "...",
+      "sizeBytes": 3815,
+      "diskSizeBytes": 3815,
+      "sha256": "...",
+      "encoding": "utf-8",
+      "validUtf8": true,
+      "bom": false,
+      "zeroWidth": { "FEFF": 1 },
+      "zeroWidthLabels": { "FEFF": "ZERO WIDTH NO-BREAK SPACE / BOM" },
+      "zeroWidthPositions": { "FEFF": [12] },
+      "invisibleTotal": 1,
+      "lineEndings": { "crlf": 34, "lfOnly": 0, "crOnly": 0, "dominant": "CRLF" },
+      "title": { "...": "..." },
+      "flags": {
+        "duplicateContent": false,
+        "duplicateHeadline": false,
+        "duplicateStem": false
+      }
+    }
+  ]
+}
+```
+
+Normalization (`normalizeTitle`, `titleKey`) is used only for duplicate
+detection and reporting; document bodies and filenames are never changed by
+this tool. See [docs/migration-policy.md](docs/migration-policy.md) for the
+full migration policy.
