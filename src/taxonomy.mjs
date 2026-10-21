@@ -88,3 +88,21 @@ export async function loadTaxonomy(path = DEFAULT_TAXONOMY_PATH) {
   const raw = JSON.parse(await readFile(path, 'utf8'));
   return compileTaxonomy(raw);
 }
+
+/**
+ * Build the searchable prefix string for a parsed filename.
+ * When an explicit section prefix exists (before `：`/`｜`), it is used;
+ * otherwise the opening portion of the headline before the topic marker is
+ * used so separator-less names still classify meaningfully.
+ */
+export function classificationPrefix(parsedTitle) {
+  if (!parsedTitle) return '';
+  if (parsedTitle.sectionPrefix) {
+    return normalizeTitle(parsedTitle.sectionPrefix);
+  }
+  const headline = normalizeTitle(parsedTitle.headline);
+  const topicMatch = /快3|投注|计划|玩法|下载|官网|购彩/i.exec(headline);
+  return topicMatch ? headline.slice(0, topicMatch.index).trim() : headline;
+}
+
+/** Classify a parsed title (or raw filename) into a taxonomy category id. */
