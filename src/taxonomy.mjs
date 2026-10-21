@@ -82,3 +82,9 @@ export function compileTaxonomy(raw) {
     rules
   };
 }
+
+/** Load and compile the taxonomy from a JSON file. */
+export async function loadTaxonomy(path = DEFAULT_TAXONOMY_PATH) {
+  const raw = JSON.parse(await readFile(path, 'utf8'));
+  return compileTaxonomy(raw);
+}
