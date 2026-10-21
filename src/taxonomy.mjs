@@ -106,3 +106,30 @@ export function classificationPrefix(parsedTitle) {
 }
 
 /** Classify a parsed title (or raw filename) into a taxonomy category id. */
+export function classifyTitle(parsedTitle, taxonomy, { source = '' } = {}) {
+  const prefix = typeof parsedTitle === 'string'
+    ? normalizeTitle(parsedTitle)
+    : classificationPrefix(parsedTitle);
+  const sourceText = normalizeTitle(source || (typeof parsedTitle === 'object' ? parsedTitle.source : '') || '');
+  const haystack = `${prefix} ${sourceText}`.trim();
+
+  for (const rule of taxonomy.rules) {
+    if (rule.patterns.some((pattern) => pattern.test(haystack))) {
+      return rule.id;
+    }
+  }
+  return taxonomy.fallbackCategory;
+}
+
+/** Count documents per category id in deterministic order. */
+export function summarizeCategories(records) {
+  const counts = Object.create(null);
+  for (const record of records) {
+    const category = record.category ?? record.categoryId;
+    if (!category) {
+      throw new Error(`Missing category for record: ${record.filename ?? record.id}`);
+    }
+    counts[category] = (counts[category] ?? 0) + 1;
+  }
+  return Object.fromEntries(Object.keys(counts).sort().map((key) => [key, counts[key]]));
+}
