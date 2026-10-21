@@ -77,3 +77,105 @@ export function buildFrontmatter({ id, filename, title, category, checksum, arch
     ''
   ].join('\n');
 }
+
+/** Split frontmatter and exact body bytes from a migrated Markdown buffer. */
+export function splitFrontmatter(bytes) {
+  const prefix = bytes.subarray(0, 64).toString('utf8');
+  const match = FRONTMATTER_RE.exec(prefix);
+  if (!match) {
+    return { frontmatter: null, bodyBytes: bytes };
+  }
+  const headerLength = Buffer.byteLength(match[0], 'utf8');
+  return {
+    frontmatter: match[1],
+    bodyBytes: bytes.subarray(headerLength)
+  };
+}
+
+/** Parse migrated YAML frontmatter into a flat key/value object. */
+export function parseFrontmatter(frontmatter) {
+  const result = Object.create(null);
+  for (const line of String(frontmatter).split(/\r?\n/)) {
+    const match = /^([A-Za-z][A-Za-z0-9_]*):\s*(.+)$/.exec(line);
+    if (!match) continue;
+    const [, key, rawValue] = match;
+    const value = rawValue.trim();
+    if (value === 'true') result[key] = true;
+    else if (value === 'false') result[key] = false;
+    else if (value.startsWith('"') && value.endsWith('"')) {
+      result[key] = JSON.parse(value);
+    } else {
+      result[key] = value;
+    }
+  }
+  return result;
+}
+
+/**
+ * Collect migration records for every top-level Markdown file in `root`.
+ * Read-only: returns the plan and manifest without writing anything.
+ */
+export async function planMigration(root, {
+  taxonomyPath = DEFAULT_TAXONOMY_PATH,
+  corpusDir = DEFAULT_CORPUS_DIR,
+  archived = true
+} = {}) {
+  const absoluteRoot = resolve(root);
+  const taxonomy = await loadTaxonomy(taxonomyPath);
+  const filenames = await listMarkdownFiles(absoluteRoot);
+  const seenIds = new Set();
+  const documents = [];
+
+  for (const filename of filenames) {
+    const bytes = await readFile(join(absoluteRoot, filename));
+    assertValidUtf8(bytes, filename);
+    const parsedTitle = parseDocumentFilename(filename);
+    if (!parsedTitle) {
+      throw new Error(`Cannot parse Markdown filename: ${filename}`);
+    }
+    const id = documentId(parsedTitle);
+    if (seenIds.has(id)) {
+      throw new Error(`Stable document id collision: ${id} (${filename})`);
+    }
+    seenIds.add(id);
+
+    const checksum = sha256Hex(bytes);
+    const category = classifyTitle(parsedTitle, taxonomy, { source: parsedTitle.source });
+    const title = documentTitle(parsedTitle);
+    const targetPath = `${corpusDir.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')}/${id}.md`;
+
+    documents.push({
+      id,
+      sourceFilename: filename,
+      targetPath,
+      title,
+      category,
+      checksum,
+      archived,
+      sizeBytes: bytes.length
+    });
+  }
+
+  documents.sort((a, b) => compareNames(a.id, b.id));
+  const categoryCounts = summarizeCategories(documents);
+  const corpusDigest = createHash('sha256')
+    .update(documents.map((doc) => `${doc.checksum}  ${doc.sourceFilename}\n`).join(''), 'utf8')
+    .digest('hex');
+
+  const manifest = {
+    schemaVersion: MANIFEST_SCHEMA_VERSION,
+    policyVersion: MIGRATION_POLICY_VERSION,
+    inventorySchemaVersion: INVENTORY_SCHEMA_VERSION,
+    taxonomySchemaVersion: taxonomy.schemaVersion,
+    corpusDir: corpusDir.replace(/\\/g, '/').replace(/^\/+|\/+$/g, ''),
+    corpusDigest,
+    archived,
+    summary: {
+      documentCount: documents.length,
+      totalBytes: documents.reduce((sum, doc) => sum + doc.sizeBytes, 0),
+      categoryCounts
+    },
+    documents
+  };
+  return { manifest, taxonomy };
+}
