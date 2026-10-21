@@ -296,3 +296,104 @@ export async function migrateContent(root, {
  * Verify every migrated document's frontmatter, body checksum, and top-level
  * cleanliness. Returns a list of problem strings (empty when clean).
  */
+export async function verifyMigration(root, {
+  manifestPath = DEFAULT_MANIFEST_PATH
+} = {}) {
+  const absoluteRoot = resolve(root);
+  let manifest;
+  try {
+    manifest = validateManifest(JSON.parse(await readFile(resolve(absoluteRoot, manifestPath), 'utf8')));
+  } catch (error) {
+    if (error.code === 'ENOENT') return ['manifest missing'];
+    return [`manifest invalid: ${error.message}`];
+  }
+
+  const problems = [];
+  const topLevel = await readdir(absoluteRoot, { withFileTypes: true });
+  for (const entry of topLevel) {
+    if (entry.isFile() && entry.name.toLowerCase().endsWith('.md')) {
+      problems.push(`unmigrated top-level Markdown file: ${entry.name}`);
+    }
+  }
+
+  for (const doc of manifest.documents) {
+    const target = join(absoluteRoot, doc.targetPath);
+    let bytes;
+    try {
+      bytes = await readFile(target);
+    } catch (error) {
+      problems.push(`missing migrated file: ${doc.targetPath}`);
+      continue;
+    }
+    assertValidUtf8(bytes, doc.targetPath);
+    const { frontmatter, bodyBytes } = splitFrontmatter(bytes);
+    if (!frontmatter) {
+      problems.push(`missing frontmatter: ${doc.targetPath}`);
+      continue;
+    }
+    const meta = parseFrontmatter(frontmatter);
+    if (meta.id !== doc.id) problems.push(`id mismatch: ${doc.targetPath}`);
+    if (meta.sourceFilename !== doc.sourceFilename) problems.push(`sourceFilename mismatch: ${doc.targetPath}`);
+    if (meta.title !== doc.title) problems.push(`title mismatch: ${doc.targetPath}`);
+    if (meta.category !== doc.category) problems.push(`category mismatch: ${doc.targetPath}`);
+    if (meta.checksum !== doc.checksum) problems.push(`checksum metadata mismatch: ${doc.targetPath}`);
+    if (meta.archived !== doc.archived) problems.push(`archived mismatch: ${doc.targetPath}`);
+    const bodyHash = sha256Hex(bodyBytes);
+    if (bodyHash !== doc.checksum) {
+      problems.push(`body checksum drift: ${doc.targetPath} (expected ${doc.checksum}, got ${bodyHash})`);
+    }
+  }
+  return problems;
+}
+
+/**
+ * Roll back the migration: restore exact original bytes to their original
+ * filenames, delete the generated corpus files (and corpus dir if empty), and
+ * remove the manifest. Verifies every body checksum before restoring.
+ */
+export async function rollbackContent(root, {
+  manifestPath = DEFAULT_MANIFEST_PATH
+} = {}) {
+  const absoluteRoot = resolve(root);
+  const absoluteManifest = resolve(absoluteRoot, manifestPath);
+  const manifest = validateManifest(
+    JSON.parse(await readFile(absoluteManifest, 'utf8'))
+  );
+
+  const bodies = [];
+  for (const doc of manifest.documents) {
+    const bytes = await readFile(join(absoluteRoot, doc.targetPath));
+    assertValidUtf8(bytes, doc.targetPath);
+    const { frontmatter, bodyBytes } = splitFrontmatter(bytes);
+    if (!frontmatter) {
+      throw new Error(`Missing frontmatter during rollback: ${doc.targetPath}`);
+    }
+    const meta = parseFrontmatter(frontmatter);
+    if (meta.id !== doc.id || meta.sourceFilename !== doc.sourceFilename) {
+      throw new Error(`Frontmatter identity mismatch during rollback: ${doc.targetPath}`);
+    }
+    const hash = sha256Hex(bodyBytes);
+    if (hash !== doc.checksum) {
+      throw new Error(`Body checksum mismatch during rollback: ${doc.targetPath} (expected ${doc.checksum}, got ${hash})`);
+    }
+    bodies.push({ doc, bodyBytes });
+  }
+
+  for (const { doc, bodyBytes } of bodies) {
+    await writeFile(join(absoluteRoot, doc.sourceFilename), bodyBytes);
+  }
+  for (const doc of manifest.documents) {
+    await unlink(join(absoluteRoot, doc.targetPath));
+  }
+  const corpusDir = join(absoluteRoot, manifest.corpusDir);
+  try {
+    const remaining = await readdir(corpusDir);
+    if (remaining.length === 0) await rm(corpusDir, { recursive: true, force: true });
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  await unlink(absoluteManifest);
+  return { restored: bodies.length, manifest };
+}
+
+export { relative, stat };
