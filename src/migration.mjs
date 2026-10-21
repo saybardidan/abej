@@ -179,3 +179,46 @@ export async function planMigration(root, {
   };
   return { manifest, taxonomy };
 }
+
+/** Validate that a manifest has no duplicate ids or paths and well-formed fields. */
+export function validateManifest(manifest) {
+  if (!manifest || typeof manifest !== 'object') {
+    throw new Error('Manifest must be an object');
+  }
+  if (manifest.schemaVersion !== MANIFEST_SCHEMA_VERSION) {
+    throw new Error(`Unsupported manifest schemaVersion: ${manifest.schemaVersion}`);
+  }
+  if (!Array.isArray(manifest.documents)) {
+    throw new Error('Manifest documents must be an array');
+  }
+  const ids = new Set();
+  const paths = new Set();
+  const sources = new Set();
+  for (const doc of manifest.documents) {
+    if (!/^doc-[0-9a-f]{12}$/.test(doc.id ?? '')) {
+      throw new Error(`Invalid document id in manifest: ${doc.id}`);
+    }
+    if (ids.has(doc.id)) throw new Error(`Duplicate id in manifest: ${doc.id}`);
+    if (paths.has(doc.targetPath)) throw new Error(`Duplicate targetPath in manifest: ${doc.targetPath}`);
+    if (sources.has(doc.sourceFilename)) throw new Error(`Duplicate sourceFilename in manifest: ${doc.sourceFilename}`);
+    if (!/^[0-9a-f]{64}$/.test(doc.checksum ?? '')) {
+      throw new Error(`Invalid checksum in manifest for ${doc.id}`);
+    }
+    if (typeof doc.title !== 'string' || !doc.title) {
+      throw new Error(`Missing title in manifest for ${doc.id}`);
+    }
+    if (typeof doc.category !== 'string' || !doc.category) {
+      throw new Error(`Missing category in manifest for ${doc.id}`);
+    }
+    ids.add(doc.id);
+    paths.add(doc.targetPath);
+    sources.add(doc.sourceFilename);
+  }
+  return manifest;
+}
+
+/**
+ * Execute the migration: write frontmatter-bearing files under content/corpus,
+ * remove the original top-level Markdown files, and write content/manifest.json.
+ * Existing checked-in manifest is checksum-verified before any mutation.
+ */
