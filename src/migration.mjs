@@ -222,3 +222,77 @@ export function validateManifest(manifest) {
  * remove the original top-level Markdown files, and write content/manifest.json.
  * Existing checked-in manifest is checksum-verified before any mutation.
  */
+export async function migrateContent(root, {
+  taxonomyPath = DEFAULT_TAXONOMY_PATH,
+  corpusDir = DEFAULT_CORPUS_DIR,
+  manifestPath = DEFAULT_MANIFEST_PATH,
+  archived = true
+} = {}) {
+  const absoluteRoot = resolve(root);
+  const absoluteManifest = resolve(absoluteRoot, manifestPath);
+  const relativeCorpusDir = corpusDir.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+
+  let previousManifest = null;
+  try {
+    previousManifest = validateManifest(
+      JSON.parse(await readFile(absoluteManifest, 'utf8'))
+    );
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+
+  const { manifest } = await planMigration(absoluteRoot, {
+    taxonomyPath,
+    corpusDir: relativeCorpusDir,
+    archived
+  });
+
+  if (previousManifest) {
+    const byId = new Map(previousManifest.documents.map((doc) => [doc.id, doc]));
+    for (const doc of manifest.documents) {
+      const prior = byId.get(doc.id);
+      if (!prior) continue;
+      if (prior.sourceFilename !== doc.sourceFilename) {
+        throw new Error(`Source filename drift for ${doc.id}: expected ${prior.sourceFilename}, got ${doc.sourceFilename}`);
+      }
+      if (prior.checksum !== doc.checksum) {
+        throw new Error(`Checksum drift for ${doc.sourceFilename}: expected ${prior.checksum}, got ${doc.checksum}`);
+      }
+      if (prior.category !== doc.category) {
+        throw new Error(`Category drift for ${doc.id}: expected ${prior.category}, got ${doc.category}`);
+      }
+    }
+    for (const prior of previousManifest.documents) {
+      if (!manifest.documents.some((doc) => doc.id === prior.id)) {
+        throw new Error(`Missing source document since last migration: ${prior.sourceFilename}`);
+      }
+    }
+  }
+
+  for (const doc of manifest.documents) {
+    if (doc.targetPath.startsWith('..') || doc.targetPath.includes('\\')) {
+      throw new Error(`Unsafe targetPath in migration plan: ${doc.targetPath}`);
+    }
+    const current = await readFile(join(absoluteRoot, doc.sourceFilename));
+    if (sha256Hex(current) !== doc.checksum) {
+      throw new Error(`Checksum changed during migration for ${doc.sourceFilename}`);
+    }
+    const frontmatter = buildFrontmatter(doc);
+    const target = join(absoluteRoot, doc.targetPath);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, Buffer.concat([Buffer.from(frontmatter, 'utf8'), current]));
+  }
+
+  for (const doc of manifest.documents) {
+    await unlink(join(absoluteRoot, doc.sourceFilename));
+  }
+
+  await mkdir(dirname(absoluteManifest), { recursive: true });
+  await writeFile(absoluteManifest, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+  return { manifest, previousManifest };
+}
+
+/**
+ * Verify every migrated document's frontmatter, body checksum, and top-level
+ * cleanliness. Returns a list of problem strings (empty when clean).
+ */
