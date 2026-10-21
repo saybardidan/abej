@@ -21,3 +21,64 @@ export const DEFAULT_TAXONOMY_PATH = resolve(
 );
 
 /** Compile and validate the raw taxonomy JSON object. */
+export function compileTaxonomy(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error('Taxonomy must be a JSON object');
+  }
+  if (typeof raw.schemaVersion !== 'string' || !raw.schemaVersion) {
+    throw new Error('Taxonomy is missing schemaVersion');
+  }
+  if (!Array.isArray(raw.rules) || raw.rules.length === 0) {
+    throw new Error('Taxonomy must declare a non-empty rules array');
+  }
+
+  const seen = new Set();
+  const rules = raw.rules.map((rule, index) => {
+    if (!rule || typeof rule !== 'object') {
+      throw new Error(`Taxonomy rule ${index} must be an object`);
+    }
+    if (typeof rule.id !== 'string' || !/^[a-z][a-z0-9-]*$/.test(rule.id)) {
+      throw new Error(`Taxonomy rule ${index} has an invalid id`);
+    }
+    if (seen.has(rule.id)) {
+      throw new Error(`Duplicate taxonomy category id: ${rule.id}`);
+    }
+    seen.add(rule.id);
+    if (typeof rule.label !== 'string' || !rule.label) {
+      throw new Error(`Taxonomy rule ${index} is missing a label`);
+    }
+    if (!Array.isArray(rule.prefixPatterns) || rule.prefixPatterns.length === 0) {
+      throw new Error(`Taxonomy rule ${index} has no prefixPatterns`);
+    }
+    const patterns = rule.prefixPatterns.map((pattern) => {
+      if (typeof pattern !== 'string' || !pattern) {
+        throw new Error(`Taxonomy rule ${index} contains an invalid pattern`);
+      }
+      try {
+        return new RegExp(pattern, 'u');
+      } catch (error) {
+        throw new Error(`Invalid regex in taxonomy rule ${rule.id}: ${pattern}: ${error.message}`);
+      }
+    });
+    return {
+      id: rule.id,
+      label: rule.label,
+      description: typeof rule.description === 'string' ? rule.description : '',
+      patterns
+    };
+  });
+
+  const fallbackCategory = typeof raw.fallbackCategory === 'string' && raw.fallbackCategory
+    ? raw.fallbackCategory
+    : 'general';
+  if (!seen.has(fallbackCategory)) {
+    throw new Error(`Fallback category "${fallbackCategory}" is not a declared rule`);
+  }
+
+  return {
+    schemaVersion: raw.schemaVersion,
+    description: typeof raw.description === 'string' ? raw.description : '',
+    fallbackCategory,
+    rules
+  };
+}
