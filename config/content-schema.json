@@ -1,0 +1,248 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/schemas/content-record/1.0.0",
+  "title": "Normalized Markdown Content Record",
+  "description": "Typed record returned by the core content loader and Markdown frontmatter parser. All locations are 1-based line/column plus 0-based UTF-16 code-unit offsets in the normalized text unless explicitly marked as original.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "schemaVersion", "source", "location", "frontmatter", "body", "normalization", "diagnostics"],
+  "properties": {
+    "type": { "const": "content" },
+    "schemaVersion": { "const": "1.0.0" },
+    "source": { "$ref": "#/$defs/sourceInfo" },
+    "location": { "$ref": "#/$defs/recordLocation" },
+    "frontmatter": { "$ref": "#/$defs/frontmatter" },
+    "body": { "$ref": "#/$defs/body" },
+    "normalization": { "$ref": "#/$defs/normalizationReport" },
+    "diagnostics": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/diagnostic" }
+    }
+  },
+  "$defs": {
+    "sourceLocation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["offset", "line", "column"],
+      "properties": {
+        "offset": { "type": "integer", "minimum": 0, "description": "0-based UTF-16 code-unit offset." },
+        "line": { "type": "integer", "minimum": 1 },
+        "column": { "type": "integer", "minimum": 1 },
+        "endOffset": { "type": "integer", "minimum": 0 },
+        "endLine": { "type": "integer", "minimum": 1 },
+        "endColumn": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "locationSpan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "end"],
+      "properties": {
+        "start": { "$ref": "#/$defs/sourceLocation" },
+        "end": { "$ref": "#/$defs/sourceLocation" }
+      }
+    },
+    "sourceInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "filename", "encoding", "byteLength", "hadBom", "sha256"],
+      "properties": {
+        "kind": { "enum": ["buffer", "string", "file"] },
+        "filename": { "type": "string", "minLength": 1 },
+        "encoding": { "const": "utf-8" },
+        "byteLength": { "type": "integer", "minimum": 0 },
+        "hadBom": { "type": "boolean" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "recordLocation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["document", "frontmatter", "body"],
+      "properties": {
+        "document": { "$ref": "#/$defs/locationSpan" },
+        "frontmatter": {
+          "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/locationSpan" }]
+        },
+        "body": { "$ref": "#/$defs/locationSpan" }
+      }
+    },
+    "frontmatter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "raw", "fields", "data"],
+      "properties": {
+        "format": { "enum": ["yaml", "toml", "none"] },
+        "raw": { "type": "string" },
+        "fields": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/frontmatterField" }
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": {
+            "oneOf": [
+              { "type": "string" },
+              { "type": "number" },
+              { "type": "boolean" },
+              { "type": "null" },
+              { "type": "array", "items": { "type": "string" } }
+            ]
+          }
+        }
+      }
+    },
+    "frontmatterField": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "value", "valueType", "raw", "location", "keyLocation", "valueLocation"],
+      "properties": {
+        "key": { "type": "string", "minLength": 1 },
+        "value": {
+          "oneOf": [
+            { "type": "string" },
+            { "type": "number" },
+            { "type": "boolean" },
+            { "type": "null" },
+            { "type": "array", "items": { "type": "string" } }
+          ]
+        },
+        "valueType": { "enum": ["scalar", "list", "multiline", "empty"] },
+        "raw": { "type": "string" },
+        "location": { "$ref": "#/$defs/sourceLocation" },
+        "keyLocation": { "$ref": "#/$defs/sourceLocation" },
+        "valueLocation": { "$ref": "#/$defs/sourceLocation" }
+      }
+    },
+    "body": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "rawText", "lineCount", "heading", "location"],
+      "properties": {
+        "text": { "type": "string" },
+        "rawText": { "type": "string" },
+        "lineCount": { "type": "integer", "minimum": 0 },
+        "heading": {
+          "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/heading" }]
+        },
+        "location": { "$ref": "#/$defs/locationSpan" }
+      }
+    },
+    "heading": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "level", "location"],
+      "properties": {
+        "text": { "type": "string" },
+        "level": { "type": "integer", "minimum": 1, "maximum": 6 },
+        "location": { "$ref": "#/$defs/sourceLocation" }
+      }
+    },
+    "normalizationReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["changed", "options", "stats", "changes"],
+      "properties": {
+        "changed": { "type": "boolean" },
+        "options": { "$ref": "#/$defs/normalizationOptions" },
+        "stats": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "bomRemoved",
+            "zeroWidthRemoved",
+            "lineEndingsConverted",
+            "tabsExpanded",
+            "whitespaceRunsCollapsed",
+            "trailingWhitespaceTrimmed",
+            "blankLinesCollapsed",
+            "invisibleRemaining"
+          ],
+          "properties": {
+            "bomRemoved": { "type": "integer", "minimum": 0 },
+            "zeroWidthRemoved": { "type": "integer", "minimum": 0 },
+            "lineEndingsConverted": { "type": "integer", "minimum": 0 },
+            "tabsExpanded": { "type": "integer", "minimum": 0 },
+            "whitespaceRunsCollapsed": { "type": "integer", "minimum": 0 },
+            "trailingWhitespaceTrimmed": { "type": "integer", "minimum": 0 },
+            "blankLinesCollapsed": { "type": "integer", "minimum": 0 },
+            "invisibleRemaining": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["rule", "count", "locations"],
+            "properties": {
+              "rule": {
+                "enum": [
+                  "strip-bom",
+                  "strip-zero-width",
+                  "normalize-line-endings",
+                  "expand-tabs",
+                  "collapse-whitespace",
+                  "trim-trailing-whitespace",
+                  "collapse-blank-lines",
+                  "unicode-normalize"
+                ]
+              },
+              "count": { "type": "integer", "minimum": 1 },
+              "locations": {
+                "type": "array",
+                "items": { "$ref": "#/$defs/sourceLocation" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "normalizationOptions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stripBom",
+        "stripZeroWidth",
+        "lineEnding",
+        "collapseWhitespace",
+        "maxBlankLines",
+        "unicodeNormalization",
+        "maxChangeLocations"
+      ],
+      "properties": {
+        "stripBom": { "type": "boolean" },
+        "stripZeroWidth": { "type": "boolean" },
+        "lineEnding": { "enum": ["LF", "CRLF", "preserve"] },
+        "collapseWhitespace": { "type": "boolean" },
+        "maxBlankLines": { "type": "integer", "minimum": 0, "maximum": 10 },
+        "unicodeNormalization": { "enum": ["NFC", "none"] },
+        "maxChangeLocations": { "type": "integer", "minimum": 0, "maximum": 1000 }
+      }
+    },
+    "diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "severity", "message", "location"],
+      "properties": {
+        "code": {
+          "enum": [
+            "INVALID_UTF8",
+            "LEADING_BOM",
+            "INVISIBLE_CHARACTER",
+            "MALFORMED_FRONTMATTER",
+            "UNCLOSED_FRONTMATTER",
+            "MALFORMED_FRONTMATTER_LINE",
+            "DUPLICATE_FRONTMATTER_KEY",
+            "CONTENT_TOO_LARGE",
+            "SCHEMA_VIOLATION"
+          ]
+        },
+        "severity": { "enum": ["info", "warning", "error"] },
+        "message": { "type": "string", "minLength": 1 },
+        "location": { "$ref": "#/$defs/sourceLocation" },
+        "details": { "type": "object" }
+      }
+    }
+  }
+}
