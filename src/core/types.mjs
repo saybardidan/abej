@@ -231,3 +231,111 @@ function isSpan(value) {
  * Validate the structural invariants of a ContentRecord.
  * Returns an array of SCHEMA_VIOLATION diagnostics (empty when valid).
  */
+export function validateContentRecord(record, text = '') {
+  const diagnostics = [];
+  const report = (message, location = locationAt(text, 0), details) => {
+    diagnostics.push(createDiagnostic(DIAGNOSTIC_CODES.SCHEMA_VIOLATION, message, location, SEVERITIES.ERROR, details));
+  };
+
+  if (!record || typeof record !== 'object') {
+    report('Content record must be an object');
+    return diagnostics;
+  }
+  if (record.type !== RECORD_TYPES.CONTENT) report('record.type must be "content"');
+  if (record.schemaVersion !== SCHEMA_VERSION) report(`record.schemaVersion must be "${SCHEMA_VERSION}"`);
+
+  const source = record.source;
+  if (!source || typeof source !== 'object') {
+    report('record.source is required');
+  } else {
+    if (!Object.values(SOURCE_KINDS).includes(source.kind)) report('source.kind is invalid');
+    if (typeof source.filename !== 'string' || source.filename.length === 0) report('source.filename is required');
+    if (source.encoding !== 'utf-8') report('source.encoding must be "utf-8"');
+    if (!Number.isInteger(source.byteLength) || source.byteLength < 0) report('source.byteLength must be a non-negative integer');
+    if (typeof source.hadBom !== 'boolean') report('source.hadBom must be a boolean');
+    if (typeof source.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(source.sha256)) report('source.sha256 must be lowercase 64-char hex');
+  }
+
+  const location = record.location;
+  if (!location || typeof location !== 'object') {
+    report('record.location is required');
+  } else {
+    if (!isSpan(location.document)) report('location.document must be a valid span');
+    if (location.frontmatter !== null && !isSpan(location.frontmatter)) report('location.frontmatter must be null or a valid span');
+    if (!isSpan(location.body)) report('location.body must be a valid span');
+  }
+
+  const frontmatter = record.frontmatter;
+  if (!frontmatter || typeof frontmatter !== 'object') {
+    report('record.frontmatter is required');
+  } else {
+    if (!Object.values(FRONTMATTER_FORMATS).includes(frontmatter.format)) report('frontmatter.format is invalid');
+    if (typeof frontmatter.raw !== 'string') report('frontmatter.raw must be a string');
+    if (!Array.isArray(frontmatter.fields)) report('frontmatter.fields must be an array');
+    else {
+      frontmatter.fields.forEach((field, index) => {
+        if (!field || typeof field.key !== 'string' || !field.key) report(`frontmatter.fields[${index}].key is required`);
+        if (!isPlainValue(field.value)) report(`frontmatter.fields[${index}].value is not JSON-safe`);
+        if (!Object.values(FIELD_VALUE_TYPES).includes(field.valueType)) report(`frontmatter.fields[${index}].valueType is invalid`);
+        if (!isLocation(field.location) || !isLocation(field.keyLocation) || !isLocation(field.valueLocation)) {
+          report(`frontmatter.fields[${index}] has invalid source locations`);
+        }
+      });
+    }
+    if (!frontmatter.data || typeof frontmatter.data !== 'object' || Array.isArray(frontmatter.data)) {
+      report('frontmatter.data must be an object');
+    } else {
+      for (const [key, value] of Object.entries(frontmatter.data)) {
+        if (!isPlainValue(value)) report(`frontmatter.data[${key}] is not JSON-safe`);
+      }
+    }
+  }
+
+  const body = record.body;
+  if (!body || typeof body !== 'object') {
+    report('record.body is required');
+  } else {
+    if (typeof body.text !== 'string') report('body.text must be a string');
+    if (typeof body.rawText !== 'string') report('body.rawText must be a string');
+    if (!Number.isInteger(body.lineCount) || body.lineCount < 0) report('body.lineCount must be a non-negative integer');
+    if (body.heading !== null) {
+      const heading = body.heading;
+      if (!heading || typeof heading.text !== 'string' || !Number.isInteger(heading.level) || heading.level < 1 || heading.level > 6 || !isLocation(heading.location)) {
+        report('body.heading must be null or a valid heading');
+      }
+    }
+    if (!isSpan(body.location)) report('body.location must be a valid span');
+  }
+
+  const normalization = record.normalization;
+  if (!normalization || typeof normalization !== 'object') {
+    report('record.normalization is required');
+  } else {
+    if (typeof normalization.changed !== 'boolean') report('normalization.changed must be a boolean');
+    if (!normalization.options || typeof normalization.options !== 'object') report('normalization.options is required');
+    if (!normalization.stats || typeof normalization.stats !== 'object') report('normalization.stats is required');
+    if (!Array.isArray(normalization.changes)) report('normalization.changes must be an array');
+    else {
+      normalization.changes.forEach((change, index) => {
+        if (!NORMALIZATION_RULES[change?.rule]) report(`normalization.changes[${index}].rule is invalid`);
+        if (!Number.isInteger(change?.count) || change.count < 1) report(`normalization.changes[${index}].count must be >= 1`);
+        if (!Array.isArray(change?.locations) || !change.locations.every(isLocation)) {
+          report(`normalization.changes[${index}].locations must be location objects`);
+        }
+      });
+    }
+  }
+
+  if (!Array.isArray(record.diagnostics)) {
+    report('record.diagnostics must be an array');
+  } else {
+    record.diagnostics.forEach((diagnostic, index) => {
+      if (!diagnostic || !DIAGNOSTIC_CODES[diagnostic.code] || !SEVERITIES[diagnostic.severity] ||
+          typeof diagnostic.message !== 'string' || !isLocation(diagnostic.location)) {
+        report(`diagnostics[${index}] is malformed`);
+      }
+    });
+  }
+
+  return diagnostics;
+}
