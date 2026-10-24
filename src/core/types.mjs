@@ -131,3 +131,75 @@ export function assertOffset(text, offset, label = 'offset') {
  * Recognizes CRLF, LF, and lone CR as line breaks so legacy line endings are
  * reported accurately.
  */
+export function locationAt(text, offset, endOffset) {
+  assertOffset(text, offset);
+  if (endOffset !== undefined) assertOffset(text, endOffset, 'endOffset');
+
+  let line = 1;
+  let lineStart = 0;
+  for (let index = 0; index < offset; index += 1) {
+    const char = text[index];
+    if (char === '\r') {
+      if (text[index + 1] === '\n') index += 1;
+      line += 1;
+      lineStart = index + 1;
+    } else if (char === '\n') {
+      line += 1;
+      lineStart = index + 1;
+    }
+  }
+  const location = { offset, line, column: offset - lineStart + 1 };
+  if (endOffset !== undefined) {
+    if (endOffset < offset) {
+      throw new RangeError('endOffset must not precede offset');
+    }
+    let endLine = line;
+    let endLineStart = lineStart;
+    for (let index = offset; index < endOffset; index += 1) {
+      const char = text[index];
+      if (char === '\r') {
+        if (text[index + 1] === '\n') index += 1;
+        endLine += 1;
+        endLineStart = index + 1;
+      } else if (char === '\n') {
+        endLine += 1;
+        endLineStart = index + 1;
+      }
+    }
+    location.endOffset = endOffset;
+    location.endLine = endLine;
+    location.endColumn = endOffset - endLineStart + 1;
+  }
+  return location;
+}
+
+/** Create a location span covering [startOffset, endOffset). */
+export function spanAt(text, startOffset, endOffset) {
+  return {
+    start: locationAt(text, startOffset),
+    end: locationAt(text, endOffset)
+  };
+}
+
+/** Build a normalized diagnostic object with a source location. */
+export function createDiagnostic(code, message, location, severity = SEVERITIES.WARNING, details) {
+  if (!DIAGNOSTIC_CODES[code]) {
+    throw new Error(`Unknown diagnostic code: ${code}`);
+  }
+  if (!SEVERITIES[severity]) {
+    throw new Error(`Unknown diagnostic severity: ${severity}`);
+  }
+  if (!location || !Number.isInteger(location.offset) || !Number.isInteger(location.line) || !Number.isInteger(location.column)) {
+    throw new TypeError('Diagnostic requires a valid SourceLocation');
+  }
+  const diagnostic = { code, severity, message, location };
+  if (details !== undefined) diagnostic.details = details;
+  return diagnostic;
+}
+
+/** Deterministic human-readable diagnostic label: `line:column [CODE] message`. */
+export function formatDiagnostic(diagnostic) {
+  return `${diagnostic.location.line}:${diagnostic.location.column} [${diagnostic.code}] ${diagnostic.message}`;
+}
+
+const PLAIN_VALUE_TYPES = new Set(['string', 'number', 'boolean']);
