@@ -69,3 +69,65 @@ export const DEFAULT_NORMALIZATION_OPTIONS = Object.freeze({
   unicodeNormalization: 'NFC',
   maxChangeLocations: 25
 });
+
+/**
+ * @typedef {object} SourceLocation
+ * @property {number} offset 0-based UTF-16 code-unit offset.
+ * @property {number} line 1-based line number.
+ * @property {number} column 1-based UTF-16 code-unit column.
+ * @property {number} [endOffset]
+ * @property {number} [endLine]
+ * @property {number} [endColumn]
+ */
+
+/**
+ * @typedef {object} LocationSpan
+ * @property {SourceLocation} start
+ * @property {SourceLocation} end
+ */
+
+/**
+ * @typedef {object} Diagnostic
+ * @property {string} code
+ * @property {string} severity
+ * @property {string} message
+ * @property {SourceLocation} location
+ * @property {Record<string, unknown>} [details]
+ */
+
+/**
+ * @typedef {object} FrontmatterField
+ * @property {string} key
+ * @property {unknown} value
+ * @property {string} valueType
+ * @property {string} raw
+ * @property {SourceLocation} location
+ * @property {SourceLocation} keyLocation
+ * @property {SourceLocation} valueLocation
+ */
+
+/**
+ * @typedef {object} ContentRecord
+ * @property {'content'} type
+ * @property {string} schemaVersion
+ * @property {{kind: string, filename: string, encoding: 'utf-8', byteLength: number, hadBom: boolean, sha256: string}} source
+ * @property {{document: LocationSpan, frontmatter: LocationSpan|null, body: LocationSpan}} location
+ * @property {{format: string, raw: string, fields: FrontmatterField[], data: Record<string, unknown>}} frontmatter
+ * @property {{text: string, rawText: string, lineCount: number, heading: object|null, location: LocationSpan}} body
+ * @property {{changed: boolean, options: object, stats: object, changes: Array<object>}} normalization
+ * @property {Diagnostic[]} diagnostics
+ */
+
+/** Validate a 0-based UTF-16 offset against text bounds. */
+export function assertOffset(text, offset, label = 'offset') {
+  if (!Number.isInteger(offset) || offset < 0 || offset > text.length) {
+    throw new RangeError(`${label} must be an integer within [0, ${text.length}]`);
+  }
+  return offset;
+}
+
+/**
+ * Convert a UTF-16 code-unit offset into a 1-based line/column location.
+ * Recognizes CRLF, LF, and lone CR as line breaks so legacy line endings are
+ * reported accurately.
+ */
