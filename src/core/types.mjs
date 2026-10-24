@@ -203,3 +203,31 @@ export function formatDiagnostic(diagnostic) {
 }
 
 const PLAIN_VALUE_TYPES = new Set(['string', 'number', 'boolean']);
+
+function isPlainScalar(value) {
+  if (value === null) return true;
+  if (!PLAIN_VALUE_TYPES.has(typeof value)) return false;
+  return typeof value !== 'number' || Number.isFinite(value);
+}
+
+function isPlainValue(value) {
+  return isPlainScalar(value) || (Array.isArray(value) && value.every((item) => typeof item === 'string'));
+}
+
+function isLocation(value) {
+  return Boolean(
+    value && typeof value === 'object' &&
+    Number.isInteger(value.offset) && value.offset >= 0 &&
+    Number.isInteger(value.line) && value.line >= 1 &&
+    Number.isInteger(value.column) && value.column >= 1
+  );
+}
+
+function isSpan(value) {
+  return Boolean(value && typeof value === 'object' && isLocation(value.start) && isLocation(value.end));
+}
+
+/**
+ * Validate the structural invariants of a ContentRecord.
+ * Returns an array of SCHEMA_VIOLATION diagnostics (empty when valid).
+ */
