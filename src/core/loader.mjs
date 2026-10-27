@@ -238,3 +238,17 @@ export async function loadContent(input, options = {}) {
     from: SOURCE_KINDS.STRING
   });
 }
+
+/** Synchronous convenience wrapper for Buffer / string inputs. */
+export function loadContentSync(input, options = {}) {
+  if (options?.from === SOURCE_KINDS.FILE) {
+    throw new TypeError('loadContentSync does not support from="file"; use await loadContent()');
+  }
+  if (Buffer.isBuffer(input)) {
+    return buildContentRecord(input, { ...options, from: SOURCE_KINDS.BUFFER });
+  }
+  if (typeof input === 'string') {
+    return buildContentRecord(Buffer.from(input, 'utf8'), { ...options, from: SOURCE_KINDS.STRING });
+  }
+  throw new TypeError('loadContentSync expects a Buffer or string');
+}
