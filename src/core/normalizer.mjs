@@ -63,3 +63,66 @@ export function stripInvisibleCharacters(text) {
   }
   return { text: cleaned, removed };
 }
+
+/** Convert CRLF / lone CR / LF to the requested line ending (or preserve). */
+export function normalizeLineEndings(text, lineEnding = 'LF') {
+  if (lineEnding === 'preserve') return text;
+  const target = lineEnding === 'CRLF' ? '\r\n' : '\n';
+  return text.replace(/\r\n|\r|\n/g, target);
+}
+
+/** Replace horizontal tabs with spaces using a fixed tab stop of 4. */
+export function expandTabs(text, tabWidth = 4) {
+  if (!text.includes('\t')) return text;
+  return text.replace(/[^\r\n]*|[\r\n]+/g, (segment) => {
+    if (segment === '\r' || segment === '\n' || segment === '\r\n') return segment;
+    let result = '';
+    let column = 0;
+    for (const char of segment) {
+      if (char === '\t') {
+        const spaces = tabWidth - (column % tabWidth);
+        result += ' '.repeat(spaces);
+        column += spaces;
+      } else {
+        result += char;
+        column += 1;
+      }
+    }
+    return result;
+  });
+}
+
+/**
+ * Collapse runs of horizontal spaces inside a single line to one space while
+ * preserving leading indentation (significant for fenced code and lists).
+ */
+export function collapseInlineWhitespace(text) {
+  return text.replace(/^([ \u00A0]+)|([ \u00A0]{2,})/gmu, (match, indent, run) => indent ?? ' ');
+}
+
+/** Trim trailing horizontal whitespace (spaces, tabs, NBSP) from each line. */
+export function trimTrailingWhitespace(text) {
+  return text.replace(/[ \t\u00A0]+(?=\r?\n|$)/gu, '');
+}
+
+/**
+ * Collapse runs of blank lines to at most `maxBlankLines` consecutive blank
+ * lines. Leading and trailing blank lines are removed entirely.
+ */
+export function collapseBlankLines(text, maxBlankLines = 2, lineEnding = 'LF') {
+  const lines = text.split(/\r\n|\r|\n/);
+  const output = [];
+  let blankRun = 0;
+  for (const line of lines) {
+    if (line === '') {
+      blankRun += 1;
+      if (output.length > 0 && blankRun <= maxBlankLines) output.push('');
+    } else {
+      blankRun = 0;
+      output.push(line);
+    }
+  }
+  while (output.length > 0 && output[output.length - 1] === '') output.pop();
+  const eol = lineEnding === 'CRLF' ? '\r\n' : lineEnding === 'preserve' ? ((text.match(/\r\n/g) ?? []).length > 0 ? '\r\n' : '\n') : '\n';
+  return output.join(eol);
+}
