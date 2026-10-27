@@ -47,3 +47,146 @@ function findFirstHeading(text, baseOffset = 0) {
     location: locationAt(text, start, end)
   };
 }
+
+/**
+ * Build a ContentRecord from already-read UTF-8 bytes.
+ * Shared by both `loadContent` (async, file-aware) and `loadContentSync`.
+ */
+export function buildContentRecord(bytes, options = {}) {
+  if (!Buffer.isBuffer(bytes)) {
+    throw new TypeError('buildContentRecord expects a Buffer');
+  }
+  if (options === null || typeof options !== 'object' || Array.isArray(options)) {
+    throw new TypeError('loadContent options must be an object');
+  }
+
+  const maxContentBytes = options.maxContentBytes ?? DEFAULT_MAX_CONTENT_BYTES;
+  if (!Number.isInteger(maxContentBytes) || maxContentBytes < 1) {
+    throw new RangeError('maxContentBytes must be a positive integer');
+  }
+  const maxDiagnostics = options.maxDiagnostics ?? DEFAULT_MAX_DIAGNOSTICS;
+  if (!Number.isInteger(maxDiagnostics) || maxDiagnostics < 0) {
+    throw new RangeError('maxDiagnostics must be a non-negative integer');
+  }
+  const normalizationOptions = resolveNormalizationOptions(options.normalization);
+  const from = options.from ?? SOURCE_KINDS.BUFFER;
+  if (!Object.values(SOURCE_KINDS).includes(from)) {
+    throw new RangeError(`options.from must be one of ${Object.values(SOURCE_KINDS).join(', ')}`);
+  }
+  const filename = options.filename ?? '<buffer>';
+  if (typeof filename !== 'string' || filename.length === 0) {
+    throw new TypeError('options.filename must be a non-empty string');
+  }
+
+  const byteLength = bytes.length;
+  const diagnostics = [];
+  const rootLocation = locationAt('', 0);
+
+  if (byteLength > maxContentBytes) {
+    diagnostics.push(createDiagnostic(
+      DIAGNOSTIC_CODES.CONTENT_TOO_LARGE,
+      `Content size ${byteLength} bytes exceeds limit ${maxContentBytes}`,
+      rootLocation,
+      SEVERITIES.ERROR,
+      { byteLength, maxContentBytes }
+    ));
+  }
+
+  let decoded;
+  try {
+    assertValidUtf8(bytes, filename);
+    decoded = bytes.toString('utf8');
+  } catch (cause) {
+    diagnostics.push(createDiagnostic(
+      DIAGNOSTIC_CODES.INVALID_UTF8,
+      cause.message,
+      rootLocation,
+      SEVERITIES.ERROR
+    ));
+    decoded = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+  }
+
+  const hadBom = hasUtf8Bom(bytes);
+  if (hadBom) {
+    diagnostics.push(createDiagnostic(
+      DIAGNOSTIC_CODES.LEADING_BOM,
+      'Leading UTF-8 BOM (EF BB BF) detected at offset 0',
+      locationAt(decoded, 0),
+      SEVERITIES.INFO
+    ));
+  }
+
+  const invisible = detectInvisibleCharacters(bytes, {
+    maxPositions: Math.min(maxDiagnostics, 25)
+  });
+  if (invisible.totalInvisible > 0) {
+    for (const [code, positions] of Object.entries(invisible.positions)) {
+      for (const offset of positions) {
+        if (diagnostics.length >= maxDiagnostics) break;
+        diagnostics.push(createDiagnostic(
+          DIAGNOSTIC_CODES.INVISIBLE_CHARACTER,
+          `Invisible character U+${code} (${invisible.labels[code]})`,
+          locationAt(decoded, offset),
+          SEVERITIES.INFO,
+          { code, label: invisible.labels[code], count: invisible.counts[code] }
+        ));
+      }
+    }
+  }
+
+  const normalized = normalizeText(decoded, normalizationOptions);
+  const parsed = parseFrontmatter(normalized.text);
+  diagnostics.push(...parsed.diagnostics);
+
+  const rawBody = normalized.text.slice(parsed.bodyOffset);
+  const bodyLocation = spanAt(normalized.text, parsed.bodyOffset, normalized.text.length);
+  const documentSpan = spanAt(normalized.text, 0, normalized.text.length);
+  const normalizedHeading = findFirstHeading(rawBody, parsed.bodyOffset);
+
+  const record = {
+    type: RECORD_TYPES.CONTENT,
+    schemaVersion: SCHEMA_VERSION,
+    source: {
+      kind: from,
+      filename,
+      encoding: 'utf-8',
+      byteLength,
+      hadBom,
+      sha256: sha256Hex(bytes)
+    },
+    location: {
+      document: documentSpan,
+      frontmatter: parsed.frontmatterSpan,
+      body: bodyLocation
+    },
+    frontmatter: {
+      format: parsed.format,
+      raw: parsed.raw,
+      fields: parsed.fields,
+      data: { ...parsed.data }
+    },
+    body: {
+      text: rawBody.replace(/^(\r\n|\r|\n)+/, '').replace(/(\r\n|\r|\n)+$/, ''),
+      rawText: rawBody,
+      lineCount: lineCount(rawBody),
+      heading: normalizedHeading,
+      location: bodyLocation
+    },
+    normalization: {
+      changed: normalized.changed,
+      options: normalized.options,
+      stats: normalized.stats,
+      changes: normalized.changes
+    },
+    diagnostics
+  };
+
+  if (options.validate !== false) {
+    const violations = validateContentRecord(record, normalized.text);
+    if (violations.length > 0) {
+      throw new Error(`Generated invalid content record for ${filename}: ${violations[0].message}`);
+    }
+  }
+
+  return record;
+}
