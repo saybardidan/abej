@@ -204,3 +204,37 @@ export function buildContentRecord(bytes, options = {}) {
  * @param {boolean} [options.validate] Run schema validation on the produced record (default true).
  * @returns {Promise<object>} Typed ContentRecord.
  */
+export async function loadContent(input, options = {}) {
+  if (options === null || typeof options !== 'object' || Array.isArray(options)) {
+    throw new TypeError('loadContent options must be an object');
+  }
+  const from = options.from ?? (Buffer.isBuffer(input) ? SOURCE_KINDS.BUFFER : SOURCE_KINDS.STRING);
+  if (!Object.values(SOURCE_KINDS).includes(from)) {
+    throw new RangeError(`options.from must be one of ${Object.values(SOURCE_KINDS).join(', ')}`);
+  }
+
+  if (from === SOURCE_KINDS.FILE) {
+    if (typeof input !== 'string' || input.length === 0) {
+      throw new TypeError('loadContent with from="file" expects a non-empty path string');
+    }
+    const bytes = await readFile(input);
+    return buildContentRecord(bytes, {
+      ...options,
+      from: SOURCE_KINDS.FILE,
+      filename: options.filename ?? input
+    });
+  }
+  if (from === SOURCE_KINDS.BUFFER) {
+    if (!Buffer.isBuffer(input)) {
+      throw new TypeError('loadContent with from="buffer" expects a Buffer');
+    }
+    return buildContentRecord(input, { ...options, from: SOURCE_KINDS.BUFFER });
+  }
+  if (typeof input !== 'string') {
+    throw new TypeError('loadContent with from="string" expects a string');
+  }
+  return buildContentRecord(Buffer.from(input, 'utf8'), {
+    ...options,
+    from: SOURCE_KINDS.STRING
+  });
+}
