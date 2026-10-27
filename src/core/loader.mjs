@@ -190,3 +190,17 @@ export function buildContentRecord(bytes, options = {}) {
 
   return record;
 }
+
+/**
+ * Build a ContentRecord from a Buffer, decoded string, or file path.
+ *
+ * @param {Buffer|string} input Raw UTF-8 bytes, decoded text, or a filesystem path (with `from: 'file'`).
+ * @param {object} [options]
+ * @param {string} [options.filename] Logical filename for source attribution.
+ * @param {'buffer'|'string'|'file'} [options.from] Input kind; inferred when omitted.
+ * @param {object} [options.normalization] Normalization options.
+ * @param {number} [options.maxContentBytes] Maximum allowed original byte length.
+ * @param {number} [options.maxDiagnostics] Cap on diagnostics emitted for invisible characters.
+ * @param {boolean} [options.validate] Run schema validation on the produced record (default true).
+ * @returns {Promise<object>} Typed ContentRecord.
+ */
