@@ -126,3 +126,32 @@ export function collapseBlankLines(text, maxBlankLines = 2, lineEnding = 'LF') {
   const eol = lineEnding === 'CRLF' ? '\r\n' : lineEnding === 'preserve' ? ((text.match(/\r\n/g) ?? []).length > 0 ? '\r\n' : '\n') : '\n';
   return output.join(eol);
 }
+
+/**
+ * Compute the first `limit` UTF-16 offsets of code points matching `predicate`.
+ * Used for deterministic, bounded change-location reporting.
+ */
+function collectOffsets(text, predicate, limit) {
+  if (limit <= 0) return [];
+  const offsets = [];
+  for (let index = 0; index < text.length; index += 1) {
+    const codePoint = text.codePointAt(index);
+    if (predicate(text[index], codePoint, index)) {
+      offsets.push(index);
+      if (offsets.length >= limit) break;
+    }
+  }
+  return offsets;
+}
+
+function locationsFor(text, offsets) {
+  return offsets.map((offset) => locationAt(text, offset));
+}
+
+/**
+ * Normalize decoded Markdown text and return a rich, deterministic report.
+ *
+ * @param {string} text Decoded UTF-8 content.
+ * @param {object} [options] See DEFAULT_NORMALIZATION_OPTIONS.
+ * @returns {{text: string, changed: boolean, options: object, stats: object, changes: Array<object>, transform: (offset: number) => number}}
+ */
