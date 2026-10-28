@@ -155,3 +155,121 @@ function locationsFor(text, offsets) {
  * @param {object} [options] See DEFAULT_NORMALIZATION_OPTIONS.
  * @returns {{text: string, changed: boolean, options: object, stats: object, changes: Array<object>, transform: (offset: number) => number}}
  */
+export function normalizeText(text, options = {}) {
+  if (typeof text !== 'string') {
+    throw new TypeError('normalizeText expects a string');
+  }
+  const resolved = resolveNormalizationOptions(options);
+  const original = text;
+  const stats = {
+    bomRemoved: 0,
+    zeroWidthRemoved: 0,
+    lineEndingsConverted: 0,
+    tabsExpanded: 0,
+    whitespaceRunsCollapsed: 0,
+    trailingWhitespaceTrimmed: 0,
+    blankLinesCollapsed: 0,
+    invisibleRemaining: 0
+  };
+  const changes = [];
+  const limit = resolved.maxChangeLocations;
+  const addChange = (rule, count, locations = []) => {
+    if (count > 0) changes.push({ rule, count, locations });
+  };
+
+  let working = original;
+
+  if (resolved.stripBom && working.startsWith('\uFEFF')) {
+    stats.bomRemoved = 1;
+    addChange(NORMALIZATION_RULES.STRIP_BOM, 1, [locationAt(original, 0)]);
+    working = working.slice(1);
+  }
+
+  if (resolved.stripZeroWidth) {
+    const invisibleOffsets = collectOffsets(
+      working,
+      (char, codePoint) => ZERO_WIDTH_SET.has(codePoint) || NON_CHARACTER_RE.test(char),
+      limit
+    );
+    const { text: stripped, removed } = stripInvisibleCharacters(working);
+    stats.zeroWidthRemoved = removed;
+    addChange(NORMALIZATION_RULES.STRIP_ZERO_WIDTH, removed, locationsFor(working, invisibleOffsets));
+    working = stripped;
+  }
+
+  const breakOffsets = collectOffsets(working, (char) => char === '\r', limit);
+  const converted = (working.match(/\r\n|\r/g) ?? []).length;
+  if (resolved.lineEnding !== 'preserve') {
+    stats.lineEndingsConverted = converted;
+    addChange(NORMALIZATION_RULES.NORMALIZE_LINE_ENDINGS, converted, locationsFor(working, breakOffsets));
+    working = normalizeLineEndings(working, resolved.lineEnding);
+  } else if (converted > 0) {
+    stats.lineEndingsConverted = 0;
+  }
+
+  const tabOffsets = collectOffsets(working, (char) => char === '\t', limit);
+  stats.tabsExpanded = (working.match(/\t/g) ?? []).length;
+  addChange(NORMALIZATION_RULES.EXPAND_TABS, stats.tabsExpanded, locationsFor(working, tabOffsets));
+  working = expandTabs(working);
+
+  if (resolved.collapseWhitespace) {
+    const runOffsets = [];
+    const runPattern = /[ \u00A0]{2,}/gu;
+    let match;
+    while ((match = runPattern.exec(working)) !== null && runOffsets.length < limit) {
+      if (working[match.index - 1] !== '\n' && working[match.index - 1] !== '\r') {
+        runOffsets.push(match.index);
+      }
+    }
+    let runCount = 0;
+    for (const line of working.split(/\r\n|\r|\n/)) {
+      runCount += (line.replace(/^[ \u00A0]+/, '').match(/[ \u00A0]{2,}/gu) ?? []).length;
+    }
+    stats.whitespaceRunsCollapsed = runCount;
+    addChange(NORMALIZATION_RULES.COLLAPSE_WHITESPACE, runCount, locationsFor(working, runOffsets));
+    working = collapseInlineWhitespace(working);
+  }
+
+  const trailingLines = working.split('\n');
+  const trailingOffsets = [];
+  let trailingCount = 0;
+  let cursor = 0;
+  for (const line of trailingLines) {
+    const trailing = /[ \u00A0]+$/.exec(line);
+    if (trailing) {
+      trailingCount += 1;
+      if (trailingOffsets.length < limit) trailingOffsets.push(cursor + trailing.index);
+    }
+    cursor += line.length + 1;
+  }
+  stats.trailingWhitespaceTrimmed = trailingCount;
+  addChange(NORMALIZATION_RULES.TRIM_TRAILING_WHITESPACE, trailingCount, locationsFor(working, trailingOffsets));
+  working = trimTrailingWhitespace(working);
+
+  const blankCount = countCollapsedBlankLines(working, resolved.maxBlankLines);
+  stats.blankLinesCollapsed = blankCount;
+  addChange(NORMALIZATION_RULES.COLLAPSE_BLANK_LINES, blankCount, []);
+  working = collapseBlankLines(working, resolved.maxBlankLines, resolved.lineEnding);
+
+  if (resolved.unicodeNormalization === 'NFC') {
+    const normalized = working.normalize('NFC');
+    if (normalized !== working) {
+      stats.invisibleRemaining = countInvisible(normalized);
+      addChange(NORMALIZATION_RULES.UNICODE_NORMALIZE, 1, []);
+      working = normalized;
+    }
+  }
+
+  stats.invisibleRemaining = countInvisible(working);
+  const changed = working !== original;
+
+  return {
+    text: working,
+    changed,
+    options: resolved,
+    stats,
+    changes,
+    /** Best-effort mapping of an original offset into normalized coordinates. */
+    transform: createOffsetMapper(original, working, resolved)
+  };
+}
