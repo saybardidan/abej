@@ -273,3 +273,53 @@ export function normalizeText(text, options = {}) {
     transform: createOffsetMapper(original, working, resolved)
   };
 }
+
+function countInvisible(text) {
+  let total = 0;
+  for (const char of text) {
+    if (ZERO_WIDTH_SET.has(char.codePointAt(0)) || NON_CHARACTER_RE.test(char)) total += 1;
+  }
+  return total;
+}
+
+function countCollapsedBlankLines(text, maxBlankLines) {
+  const lines = text.split(/\r\n|\r|\n/);
+  let collapsed = 0;
+  let blankRun = 0;
+  let seenContent = false;
+  for (const line of lines) {
+    if (line === '') {
+      blankRun += 1;
+      if (!seenContent || blankRun > maxBlankLines) collapsed += 1;
+    } else {
+      seenContent = true;
+      blankRun = 0;
+    }
+  }
+  while (lines.length > 0 && lines[lines.length - 1] === '') collapsed += 1;
+  return collapsed;
+}
+
+/**
+ * Build a monotonic offset mapper using common prefix / suffix anchors.
+ * Deletions inside the edited middle map to the nearest preceding anchor.
+ */
+function createOffsetMapper(original, normalized, options) {
+  if (original === normalized) return (offset) => offset;
+  let prefix = 0;
+  const maxPrefix = Math.min(original.length, normalized.length);
+  while (prefix < maxPrefix && original[prefix] === normalized[prefix]) prefix += 1;
+  let suffix = 0;
+  const maxSuffix = Math.min(original.length - prefix, normalized.length - prefix);
+  while (suffix < maxSuffix && original[original.length - 1 - suffix] === normalized[normalized.length - 1 - suffix]) {
+    suffix += 1;
+  }
+  const originalEnd = original.length - suffix;
+  const normalizedEnd = normalized.length - suffix;
+  const ratio = originalEnd > prefix ? (normalizedEnd - prefix) / (originalEnd - prefix) : 1;
+  return (offset) => {
+    if (offset <= prefix) return offset;
+    if (offset >= originalEnd) return normalized.length - (original.length - offset);
+    return Math.min(normalized.length, Math.max(0, Math.round(prefix + (offset - prefix) * ratio)));
+  };
+}
