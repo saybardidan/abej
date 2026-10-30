@@ -286,3 +286,10 @@ export function parseFrontmatter(text) {
     diagnostics
   };
 }
+
+function setSpanEnd(location, text, endOffset) {
+  const end = locationAt(text, endOffset);
+  location.endOffset = end.offset;
+  location.endLine = end.line;
+  location.endColumn = end.column;
+}
