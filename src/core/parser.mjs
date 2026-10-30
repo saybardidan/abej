@@ -70,3 +70,18 @@ export function parseScalar(rawValue) {
   }
   return { value, coerced: 'string' };
 }
+
+/**
+ * Parse a frontmatter block starting at `startOffset` of normalized `text`.
+ *
+ * @returns {{
+ *   hasFrontmatter: boolean,
+ *   format: string,
+ *   raw: string,
+ *   fields: Array<object>,
+ *   data: Record<string, unknown>,
+ *   frontmatterSpan: object|null,
+ *   bodyOffset: number,
+ *   diagnostics: Array<object>
+ * }}
+ */
