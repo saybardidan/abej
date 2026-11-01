@@ -171,3 +171,31 @@ export function isKnownErrorCode(code) {
 }
 
 /** Look up the catalog metadata for a code; throws on unknown codes. */
+export function describeErrorCode(code) {
+  const entry = ERROR_CATALOG[code];
+  if (!entry) throw new Error(`Unknown validation error code: ${code}`);
+  return entry;
+}
+
+/** Resolve severity, allowing explicit rule overrides from config. */
+export function severityFor(code, overrides = {}) {
+  const entry = describeErrorCode(code);
+  const override = overrides[code];
+  if (override !== undefined && !Object.values(ERROR_SEVERITIES).includes(override)) {
+    throw new RangeError(`Invalid severity override for ${code}: ${override}`);
+  }
+  return override ?? entry.severity;
+}
+
+/** Numeric ordering for sorting diagnostics deterministically. */
+export function severityRank(severity) {
+  if (!Object.values(ERROR_SEVERITIES).includes(severity)) {
+    throw new RangeError(`Unknown severity: ${severity}`);
+  }
+  return { info: 0, warning: 1, error: 2 }[severity];
+}
+
+/**
+ * A structured, throwable validation error carrying a stable code, severity,
+ * category, recovery hint, and source location.
+ */
