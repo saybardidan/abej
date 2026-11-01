@@ -164,3 +164,10 @@ export const ERROR_CATALOG = Object.freeze({
     description: 'Generated record violates the content schema.'
   }
 });
+
+/** Check whether a code is a recognized catalog entry. */
+export function isKnownErrorCode(code) {
+  return Object.hasOwn(ERROR_CATALOG, code);
+}
+
+/** Look up the catalog metadata for a code; throws on unknown codes. */
