@@ -199,3 +199,61 @@ export function severityRank(severity) {
  * A structured, throwable validation error carrying a stable code, severity,
  * category, recovery hint, and source location.
  */
+export class ValidationError extends Error {
+  constructor(code, message, location = null, details = undefined) {
+    const meta = describeErrorCode(code);
+    super(message);
+    this.name = 'ValidationError';
+    this.code = code;
+    this.severity = meta.severity;
+    this.category = meta.category;
+    this.recoverable = meta.recoverable;
+    this.recovery = meta.recovery;
+    this.location = location;
+    if (details !== undefined) this.details = details;
+  }
+
+  /** Convert to a plain JSON-serializable diagnostic object. */
+  toDiagnostic() {
+    const diagnostic = {
+      code: this.code,
+      severity: this.severity,
+      category: this.category,
+      recovery: this.recovery,
+      message: this.message,
+      location: this.location
+    };
+    if (this.details !== undefined) diagnostic.details = this.details;
+    return diagnostic;
+  }
+}
+
+/** Build a structured ValidationError from a code, message, and location. */
+export function createValidationError(code, message, location = null, details = undefined) {
+  return new ValidationError(code, message, location, details);
+}
+
+/** Format a structured diagnostic for human-readable CLI output. */
+export function formatValidationError(diagnostic) {
+  const loc = diagnostic.location;
+  const where = loc && Number.isInteger(loc.line)
+    ? `${loc.line}:${loc.column}`
+    : (diagnostic.source ?? '<document>');
+  return `${where} [${diagnostic.severity.toUpperCase()}][${diagnostic.code}] ${diagnostic.message}`;
+}
+
+/** Resolve and validate a strict/lenient mode value. */
+export function resolveValidationMode(mode) {
+  if (mode === undefined || mode === null) return ERROR_MODES.STRICT;
+  if (!Object.values(ERROR_MODES).includes(mode)) {
+    throw new RangeError(`Validation mode must be one of ${Object.values(ERROR_MODES).join(', ')}`);
+  }
+  return mode;
+}
+
+/** Decide whether a set of diagnostics fails under the given mode. */
+export function shouldFail(diagnostics, mode, failOn = null) {
+  const resolved = resolveValidationMode(mode);
+  const blocking = failOn ?? (resolved === ERROR_MODES.STRICT ? [ERROR_SEVERITIES.ERROR] : []);
+  return diagnostics.some((diagnostic) => blocking.includes(diagnostic.severity));
+}
