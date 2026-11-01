@@ -1,0 +1,81 @@
+{
+  "schemaVersion": "1.0.0",
+  "description": "Boundary validation rules for normalized Markdown content records. The validator evaluates rules in order and collects structured diagnostics with stable codes, severity levels, and recovery behavior.",
+  "modes": {
+    "strict": {
+      "description": "Every error-severity diagnostic fails the validation run and aborts collection.",
+      "failOn": ["error"],
+      "recover": false
+    },
+    "lenient": {
+      "description": "Collect all diagnostics, apply deterministic recovery defaults, and continue.",
+      "failOn": [],
+      "recover": true
+    }
+  },
+  "limits": {
+    "minTitleLength": 1,
+    "maxTitleLength": 240,
+    "maxFrontmatterBytes": 65536,
+    "maxFieldCount": 100,
+    "maxFields": 100,
+    "maxIdLength": 128,
+    "maxSlugLength": 200,
+    "maxFilenameLength": 255,
+    "maxPathDepth": 1,
+    "maxDiagnostics": 200
+  },
+  "identifiers": {
+    "idPattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$",
+    "slugPattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+    "categoryPattern": "^[a-z][a-z0-9-]*$"
+  },
+  "requiredFields": ["id", "title", "category"],
+  "optionalFields": ["slug", "sourceFilename", "checksum", "archived", "date", "tags", "description"],
+  "categories": {
+    "allowed": ["official", "rankings", "education", "analysis", "community", "general"],
+    "fallback": "general"
+  },
+  "unsafePathSegments": [
+    "..",
+    ".",
+    "~",
+    "CON",
+    "PRN",
+    "AUX",
+    "NUL",
+    "COM1",
+    "COM2",
+    "COM3",
+    "COM4",
+    "COM5",
+    "COM6",
+    "COM7",
+    "COM8",
+    "COM9",
+    "LPT1",
+    "LPT2",
+    "LPT3",
+    "LPT4",
+    "LPT5",
+    "LPT6",
+    "LPT7",
+    "LPT8",
+    "LPT9"
+  ],
+  "rules": [
+    { "id": "empty-content", "code": "EMPTY_CONTENT", "severity": "error", "enabled": true, "description": "Reject records with no body text and no frontmatter." },
+    { "id": "malformed-frontmatter", "code": "MALFORMED_FRONTMATTER", "severity": "error", "enabled": true, "description": "Reject unclosed or malformed frontmatter fences and lines." },
+    { "id": "required-fields", "code": "MISSING_REQUIRED_FIELD", "severity": "error", "enabled": true, "description": "Require id, title, and category in frontmatter data." },
+    { "id": "duplicate-id", "code": "DUPLICATE_ID", "severity": "error", "enabled": true, "description": "Detect repeated document ids within a batch." },
+    { "id": "duplicate-slug", "code": "DUPLICATE_SLUG", "severity": "error", "enabled": true, "description": "Detect repeated document slugs within a batch." },
+    { "id": "title-length", "code": "TITLE_TOO_LONG", "severity": "error", "enabled": true, "description": "Bound title length to maxTitleLength characters." },
+    { "id": "invalid-category", "code": "INVALID_CATEGORY", "severity": "error", "enabled": true, "description": "Require category to belong to the allowed taxonomy." },
+    { "id": "unsafe-path", "code": "UNSAFE_PATH_SEGMENT", "severity": "error", "enabled": true, "description": "Reject traversal, absolute, drive, and reserved device path segments." },
+    { "id": "invalid-identifier", "code": "INVALID_IDENTIFIER", "severity": "error", "enabled": true, "description": "Bound and pattern-check id, slug, and filename syntax." },
+    { "id": "frontmatter-limits", "code": "FRONTMATTER_TOO_LARGE", "severity": "error", "enabled": true, "description": "Enforce frontmatter byte and field-count limits." },
+    { "id": "duplicate-key", "code": "DUPLICATE_FRONTMATTER_KEY", "severity": "warning", "enabled": true, "description": "Report repeated frontmatter keys; last value wins." },
+    { "id": "leading-bom", "code": "LEADING_BOM", "severity": "info", "enabled": true, "description": "Report leading UTF-8 BOM without altering source bytes." },
+    { "id": "invisible-character", "code": "INVISIBLE_CHARACTER", "severity": "info", "enabled": true, "description": "Report invisible code points (U+FEFF, zero-width, noncharacters)." }
+  ]
+}
