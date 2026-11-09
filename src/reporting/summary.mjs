@@ -68,3 +68,81 @@ export function summarizeEncoding(inventory) {
 }
 
 /** Summarize duplicate groups and metadata diversity. */
+export function summarizeMetadata(inventory) {
+  const documents = inventory?.documents ?? [];
+  const duplicates = inventory?.duplicates ?? {
+    identicalContent: [],
+    duplicateHeadlines: [],
+    duplicateStems: []
+  };
+  const flags = { duplicateContent: 0, duplicateHeadline: 0, duplicateStem: 0 };
+  for (const doc of documents) {
+    for (const key of Object.keys(flags)) {
+      if (doc.flags?.[key]) flags[key] += 1;
+    }
+  }
+  return {
+    uniqueHeadlines: inventory?.summary?.uniqueHeadlines ??
+      new Set(documents.map((doc) => doc.title?.headlineKey).filter(Boolean)).size,
+    uniqueSources: inventory?.summary?.uniqueSources ??
+      new Set(documents.map((doc) => doc.title?.source).filter(Boolean)).size,
+    duplicateContentGroups: duplicates.identicalContent.length,
+    duplicateHeadlineGroups: duplicates.duplicateHeadlines.length,
+    duplicateStemGroups: duplicates.duplicateStems.length,
+    flaggedDocuments: flags
+  };
+}
+
+/** Aggregate structured diagnostics from records into counts + bounded issue entries. */
+export function summarizeDiagnostics(diagnosticsByFile = [], { maxIssues = 500 } = {}) {
+  if (!Number.isInteger(maxIssues) || maxIssues < 0) {
+    throw new RangeError('maxIssues must be a non-negative integer');
+  }
+  const bySeverity = Object.create(null);
+  const byCode = Object.create(null);
+  const byCategory = Object.create(null);
+  const affectedFiles = new Set();
+  const issues = [];
+
+  for (const entry of diagnosticsByFile) {
+    const filename = typeof entry === 'string' ? entry : entry.filename;
+    const diagnostics = typeof entry === 'string' ? [] : (entry.diagnostics ?? []);
+    for (const diagnostic of diagnostics) {
+      const severity = diagnostic.severity ?? SEVERITIES.WARNING;
+      const code = diagnostic.code ?? 'UNKNOWN';
+      const category = diagnostic.category ?? 'content';
+      bySeverity[severity] = (bySeverity[severity] ?? 0) + 1;
+      byCode[code] = (byCode[code] ?? 0) + 1;
+      byCategory[category] = (byCategory[category] ?? 0) + 1;
+      if (severity !== SEVERITIES.INFO) affectedFiles.add(filename);
+      if (issues.length < maxIssues) {
+        issues.push({
+          file: filename,
+          code,
+          severity,
+          category,
+          message: diagnostic.message ?? '',
+          ...(diagnostic.location ? { location: diagnostic.location } : {})
+        });
+      }
+    }
+  }
+
+  issues.sort((a, b) =>
+    (SEVERITY_ORDER[b.severity] ?? -1) - (SEVERITY_ORDER[a.severity] ?? -1) ||
+    compareNames(a.file ?? '', b.file ?? '') ||
+    compareNames(a.code, b.code) ||
+    compareNames(a.message, b.message)
+  );
+
+  return {
+    total: Object.values(bySeverity).reduce((sum, count) => sum + count, 0),
+    bySeverity,
+    byCode,
+    byCategory,
+    affectedFileCount: affectedFiles.size,
+    issues
+  };
+}
+
+/** Build issues for duplicate groups present in an inventory. */
