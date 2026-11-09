@@ -146,3 +146,105 @@ export function summarizeDiagnostics(diagnosticsByFile = [], { maxIssues = 500 }
 }
 
 /** Build issues for duplicate groups present in an inventory. */
+export function duplicateIssues(inventory) {
+  const duplicates = inventory?.duplicates ?? {};
+  const issues = [];
+  for (const group of duplicates.identicalContent ?? []) {
+    issues.push({
+      code: 'DUPLICATE_CONTENT',
+      severity: SEVERITIES.ERROR,
+      category: 'identity',
+      message: `Identical content shared by ${group.filenames.length} file(s): ${group.filenames.join(', ')}`,
+      files: group.filenames
+    });
+  }
+  for (const group of duplicates.duplicateHeadlines ?? []) {
+    issues.push({
+      code: 'DUPLICATE_HEADLINE',
+      severity: SEVERITIES.WARNING,
+      category: 'identity',
+      message: `Duplicate normalized headline shared by ${group.filenames.length} file(s): ${group.filenames.join(', ')}`,
+      files: group.filenames
+    });
+  }
+  for (const group of duplicates.duplicateStems ?? []) {
+    issues.push({
+      code: 'DUPLICATE_STEM',
+      severity: SEVERITIES.WARNING,
+      category: 'identity',
+      message: `Duplicate normalized stem shared by ${group.filenames.length} file(s): ${group.filenames.join(', ')}`,
+      files: group.filenames
+    });
+  }
+  return issues;
+}
+
+/** Normalize a manifest or inventory document list to a comparable shape. */
+function normalizeEntries(snapshot) {
+  const documents = snapshot?.documents ?? [];
+  return documents.map((doc) => ({
+    key: doc.sourceFilename ?? doc.filename,
+    checksum: doc.checksum ?? doc.sha256,
+    sizeBytes: doc.sizeBytes ?? 0,
+    title: doc.title ?? (typeof doc.title === 'object' ? doc.title.headline : undefined),
+    category: doc.category,
+    archived: doc.archived
+  }));
+}
+
+/**
+ * Incrementally compare a baseline manifest/inventory against a current one.
+ * Returns added, removed, modified, unchanged counts plus sorted detail lists.
+ */
+export function compareManifests(baseline, current) {
+  const before = new Map(normalizeEntries(baseline).map((doc) => [doc.key, doc]));
+  const after = new Map(normalizeEntries(current).map((doc) => [doc.key, doc]));
+  const added = [];
+  const removed = [];
+  const modified = [];
+  let unchanged = 0;
+  const fields = ['checksum', 'sizeBytes', 'title', 'category', 'archived'];
+
+  for (const key of before.keys()) {
+    if (!after.has(key)) removed.push(key);
+  }
+  for (const key of after.keys()) {
+    if (!before.has(key)) added.push(key);
+  }
+  for (const [key, previous] of before) {
+    const next = after.get(key);
+    if (!next) continue;
+    const changes = [];
+    for (const field of fields) {
+      if (previous[field] !== undefined && next[field] !== undefined && previous[field] !== next[field]) {
+        changes.push({ field, from: previous[field], to: next[field] });
+      }
+    }
+    if (changes.length > 0) modified.push({ key, changes });
+    else unchanged += 1;
+  }
+
+  added.sort(compareNames);
+  removed.sort(compareNames);
+  modified.sort((a, b) => compareNames(a.key, b.key));
+
+  return {
+    baselineDigest: baseline?.corpusDigest ?? null,
+    currentDigest: current?.corpusDigest ?? null,
+    digestChanged: Boolean(baseline?.corpusDigest && current?.corpusDigest &&
+      baseline.corpusDigest !== current.corpusDigest),
+    baselineCount: before.size,
+    currentCount: after.size,
+    added,
+    removed,
+    modified,
+    unchanged,
+    hasChanges: added.length > 0 || removed.length > 0 || modified.length > 0,
+    issues: [
+      ...added.map((key) => `added: ${key}`),
+      ...removed.map((key) => `removed: ${key}`),
+      ...modified.map((entry) =>
+        `modified: ${entry.key} (${entry.changes.map((change) => change.field).join(', ')})`)
+    ]
+  };
+}
