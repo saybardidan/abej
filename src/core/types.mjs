@@ -186,7 +186,7 @@ export function createDiagnostic(code, message, location, severity = SEVERITIES.
   if (!DIAGNOSTIC_CODES[code]) {
     throw new Error(`Unknown diagnostic code: ${code}`);
   }
-  if (!SEVERITIES[severity]) {
+  if (!Object.values(SEVERITIES).includes(severity)) {
     throw new Error(`Unknown diagnostic severity: ${severity}`);
   }
   if (!location || !Number.isInteger(location.offset) || !Number.isInteger(location.line) || !Number.isInteger(location.column)) {
