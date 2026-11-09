@@ -341,3 +341,50 @@ export function buildReport({
     issues
   };
 }
+
+/** Render a report as a stable, human-readable text block. */
+export function formatTextReport(report) {
+  const { encoding, metadata, validation } = report.summary;
+  const lines = [
+    `Corpus diagnostics: ${report.status.toUpperCase()}`,
+    `  documents:          ${encoding.documentCount}`,
+    `  total bytes:        ${encoding.totalBytes}`,
+    `  valid UTF-8:        ${encoding.validUtf8Files}`,
+    `  BOM files:          ${encoding.bomFiles}`,
+    `  zero-width files:   ${encoding.zeroWidthFiles}`,
+    `  invisible chars:    ${encoding.totalInvisibleCharacters}`,
+    `  line endings:       ${encoding.dominantLineEnding} (${JSON.stringify(encoding.lineEndingDistribution)})`,
+    `  unique headlines:   ${metadata.uniqueHeadlines}`,
+    `  unique sources:     ${metadata.uniqueSources}`,
+    `  duplicate content:  ${metadata.duplicateContentGroups} group(s)`,
+    `  duplicate headlines:${metadata.duplicateHeadlineGroups} group(s)`,
+    `  duplicate stems:    ${metadata.duplicateStemGroups} group(s)`,
+    `  diagnostics:        ${validation.total} (errors: ${validation.errorCount}, warnings: ${validation.warningCount})`,
+    `  diagnostic codes:   ${JSON.stringify(validation.byCode)}`
+  ];
+  if (report.inventoryDrift) {
+    lines.push(`  inventory drift:    ${report.inventoryDrift.hasChanges ? 'YES' : 'NO'} (${report.inventoryDrift.differences.length} difference(s))`);
+    for (const difference of report.inventoryDrift.differences.slice(0, 20)) {
+      lines.push(`    - ${difference}`);
+    }
+  }
+  if (report.manifestComparison) {
+    const cmp = report.manifestComparison;
+    lines.push(
+      `  manifest delta:     +${cmp.added.length} added, -${cmp.removed.length} removed, ~${cmp.modified.length} modified, ${cmp.unchanged} unchanged`
+    );
+    for (const issue of cmp.issues.slice(0, 20)) lines.push(`    - ${issue}`);
+  }
+  for (const issue of report.issues.slice(0, 20)) {
+    const where = issue.file ?? (issue.files ?? []).join(', ') ?? '<corpus>';
+    lines.push(`  [${issue.severity.toUpperCase()}][${issue.code}] ${where}: ${issue.message}`);
+  }
+  return lines.join('\n') + '\n';
+}
+
+/** Render a report as stable JSON text with a trailing newline. */
+export function formatJsonReport(report) {
+  return JSON.stringify(report, null, 2) + '\n';
+}
+
+export { DIAGNOSTIC_CODES };
