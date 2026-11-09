@@ -248,3 +248,96 @@ export function compareManifests(baseline, current) {
     ]
   };
 }
+
+/**
+ * Assemble a complete, deterministic diagnostic report.
+ *
+ * @param {object} input
+ * @param {object} input.inventory Freshly built inventory snapshot.
+ * @param {Array<{filename: string, diagnostics: object[]}>} [input.diagnosticsByFile] Loader diagnostics.
+ * @param {object} [input.baselineInventory] Previous inventory for drift comparison.
+ * @param {object} [input.baselineManifest] Previous manifest for incremental comparison.
+ * @param {object} [input.currentManifest] Current migration plan manifest.
+ * @param {number} [input.maxIssues]
+ */
+export function buildReport({
+  inventory,
+  diagnosticsByFile = [],
+  baselineInventory = null,
+  baselineManifest = null,
+  currentManifest = null,
+  maxIssues = 500
+} = {}) {
+  if (!inventory || typeof inventory !== 'object') {
+    throw new TypeError('buildReport requires an inventory object');
+  }
+  const encoding = summarizeEncoding(inventory);
+  const metadata = summarizeMetadata(inventory);
+  const validation = summarizeDiagnostics(diagnosticsByFile, { maxIssues });
+  const duplicateEntries = duplicateIssues(inventory);
+  const issues = [...validation.issues, ...duplicateEntries]
+    .sort((a, b) =>
+      (SEVERITY_ORDER[b.severity] ?? -1) - (SEVERITY_ORDER[a.severity] ?? -1) ||
+      compareNames(a.file ?? (a.files ?? []).join(',') , b.file ?? (b.files ?? []).join(',')) ||
+      compareNames(a.code, b.code)
+    )
+    .slice(0, maxIssues);
+
+  let inventoryDrift = null;
+  if (baselineInventory) {
+    const before = new Map((baselineInventory.documents ?? []).map((doc) => [doc.filename, doc]));
+    const after = new Map((inventory.documents ?? []).map((doc) => [doc.filename, doc]));
+    const differences = [];
+    for (const name of before.keys()) if (!after.has(name)) differences.push(`removed: ${name}`);
+    for (const name of after.keys()) if (!before.has(name)) differences.push(`added: ${name}`);
+    for (const [name, previous] of before) {
+      const next = after.get(name);
+      if (next && previous.sha256 !== next.sha256) differences.push(`checksum changed: ${name}`);
+    }
+    differences.sort(compareNames);
+    inventoryDrift = {
+      baselineDigest: baselineInventory.corpusDigest ?? null,
+      currentDigest: inventory.corpusDigest,
+      differences,
+      hasChanges: differences.length > 0
+    };
+  }
+
+  const manifestComparison = baselineManifest && currentManifest
+    ? compareManifests(baselineManifest, currentManifest)
+    : null;
+
+  const errorCount = (validation.bySeverity.error ?? 0) +
+    duplicateEntries.filter((issue) => issue.severity === SEVERITIES.ERROR).length;
+  const warningCount = (validation.bySeverity.warning ?? 0) +
+    duplicateEntries.filter((issue) => issue.severity === SEVERITIES.WARNING).length +
+    (inventoryDrift?.hasChanges ? 1 : 0) +
+    (manifestComparison?.hasChanges ? 1 : 0);
+
+  const status = errorCount > 0 ? REPORT_STATUS.FAIL
+    : warningCount > 0 ? REPORT_STATUS.WARN
+    : REPORT_STATUS.PASS;
+
+  return {
+    schemaVersion: REPORT_SCHEMA_VERSION,
+    status,
+    exitCode: status === REPORT_STATUS.FAIL ? 1 : 0,
+    summary: {
+      encoding,
+      metadata,
+      validation: {
+        total: validation.total,
+        bySeverity: validation.bySeverity,
+        byCode: validation.byCode,
+        byCategory: validation.byCategory,
+        affectedFileCount: validation.affectedFileCount,
+        duplicateIssueCount: duplicateEntries.length,
+        errorCount,
+        warningCount
+      }
+    },
+    inventoryDrift,
+    manifestComparison,
+    issues
+  };
+}
