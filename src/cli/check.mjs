@@ -1,0 +1,26 @@
+/**
+ * `check` command: read-only corpus diagnostics using the core loader and
+ * reporting layer. Emits deterministic text or JSON and returns structured
+ * exit codes (0 pass, 1 validation/drift failure, 2 usage error).
+ */
+
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { buildInventory, listMarkdownFiles } from '../inventory.mjs';
+import { loadContent } from '../core/loader.mjs';
+import { buildReport, formatJsonReport, formatTextReport } from '../reporting/summary.mjs';
+import { EXIT_CODES, formatCliError, parseCliArguments } from './args.mjs';
+
+export const CHECK_USAGE = [
+  'Usage: node scripts/check-content.mjs check [options]',
+  '',
+  '  -r, --root <dir>       Corpus directory (default: repository root)',
+  '  -b, --baseline <file>  Baseline inventory JSON for incremental comparison',
+  '  -m, --manifest <file>  Baseline migration manifest JSON for delta comparison',
+  '  -j, --json             Emit machine-readable report',
+  '  -q, --quiet            Suppress human-readable output',
+  '      --strict           Treat info/warning diagnostics as failures',
+  '  -h, --help             Show this help'
+].join('\n');
+
+/** Parse arguments for the check command. */
