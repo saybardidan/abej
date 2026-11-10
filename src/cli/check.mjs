@@ -24,3 +24,33 @@ export const CHECK_USAGE = [
 ].join('\n');
 
 /** Parse arguments for the check command. */
+export function parseCheckArguments(argv) {
+  return parseCliArguments(argv, {
+    commands: ['check'],
+    usage: CHECK_USAGE,
+    options: {
+      root: { alias: '-r', type: 'string', default: null },
+      baseline: { alias: '-b', type: 'string', default: null },
+      manifest: { alias: '-m', type: 'string', default: null },
+      json: { alias: '-j', type: 'boolean', default: false },
+      quiet: { alias: '-q', type: 'boolean', default: false },
+      strict: { type: 'boolean', default: false }
+    }
+  });
+}
+
+/** Read and validate a JSON snapshot file; throws on malformed input. */
+export async function readJsonSnapshot(path, label) {
+  try {
+    const parsed = JSON.parse(await readFile(path, 'utf8'));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('expected a JSON object');
+    }
+    if (!Array.isArray(parsed.documents)) {
+      throw new Error('missing documents array');
+    }
+    return parsed;
+  } catch (error) {
+    throw new Error(`Cannot read ${label} ${path}: ${error.message}`);
+  }
+}
