@@ -89,3 +89,8 @@ export function parseCliArguments(argv, spec) {
   }
   return { command, values, help, usage: spec.usage ?? '' };
 }
+
+/** Format a CLI error for stderr with a consistent prefix. */
+export function formatCliError(message) {
+  return `Error: ${message}\n`;
+}
