@@ -54,3 +54,22 @@ export async function readJsonSnapshot(path, label) {
     throw new Error(`Cannot read ${label} ${path}: ${error.message}`);
   }
 }
+
+/** Collect per-document core loader diagnostics in deterministic order. */
+export async function collectDiagnostics(root, filenames) {
+  const results = [];
+  for (const filename of filenames) {
+    const record = await loadContent(root === '.' ? filename : resolve(root, filename), {
+      from: 'file',
+      filename,
+      maxDiagnostics: 25
+    });
+    results.push({ filename, diagnostics: record.diagnostics });
+  }
+  return results;
+}
+
+/**
+ * Run the check command programmatically.
+ * @returns {Promise<{report: object, exitCode: number, stdout: string}>}
+ */
