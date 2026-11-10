@@ -18,3 +18,14 @@ export class CliUsageError extends Error {
     this.name = 'CliUsageError';
   }
 }
+
+/**
+ * Parse argv into a normalized options object.
+ *
+ * @param {string[]} argv Arguments excluding the executable and script name.
+ * @param {object} spec Parser specification.
+ * @param {Set<string>|string[]} [spec.commands] Allowed positional commands.
+ * @param {object} spec.options Map of option name -> { alias, type: 'boolean'|'string', default }.
+ * @param {string} [spec.usage] Usage line for --help output.
+ * @returns {{command: string|null, values: object, help: boolean, usage: string}}
+ */
