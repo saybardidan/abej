@@ -73,3 +73,66 @@ export async function collectDiagnostics(root, filenames) {
  * Run the check command programmatically.
  * @returns {Promise<{report: object, exitCode: number, stdout: string}>}
  */
+export async function runCheck(argv, { defaultRoot } = {}) {
+  let parsed;
+  try {
+    parsed = parseCheckArguments(argv);
+  } catch (error) {
+    return {
+      report: null,
+      exitCode: EXIT_CODES.USAGE,
+      stdout: formatCliError(error.message)
+    };
+  }
+  if (parsed.help) {
+    return { report: null, exitCode: EXIT_CODES.OK, stdout: CHECK_USAGE + '\n' };
+  }
+
+  const root = parsed.values.root ? resolve(parsed.values.root) : resolve(defaultRoot ?? '.');
+  let baselineInventory = null;
+  let baselineManifest = null;
+  let currentManifest = null;
+
+  try {
+    const inventory = await buildInventory(root);
+    if (parsed.values.baseline) {
+      baselineInventory = await readJsonSnapshot(resolve(parsed.values.baseline), 'baseline inventory');
+    }
+    if (parsed.values.manifest) {
+      baselineManifest = await readJsonSnapshot(resolve(parsed.values.manifest), 'baseline manifest');
+      currentManifest = {
+        corpusDigest: inventory.corpusDigest,
+        documents: inventory.documents.map((doc) => ({
+          sourceFilename: doc.filename,
+          checksum: doc.sha256,
+          sizeBytes: doc.sizeBytes,
+          title: doc.title.headline,
+          category: doc.category
+        }))
+      };
+    }
+    const filenames = await listMarkdownFiles(root);
+    const diagnosticsByFile = await collectDiagnostics(root, filenames);
+    const report = buildReport({
+      inventory,
+      diagnosticsByFile,
+      baselineInventory,
+      baselineManifest,
+      currentManifest,
+      maxIssues: 500
+    });
+    if (parsed.values.strict && report.status !== 'pass') {
+      report.exitCode = EXIT_CODES.FAILURE;
+    }
+    const stdout = parsed.values.json
+      ? formatJsonReport(report)
+      : parsed.values.quiet ? '' : formatTextReport(report);
+    return { report, exitCode: report.exitCode, stdout };
+  } catch (error) {
+    return {
+      report: null,
+      exitCode: EXIT_CODES.FAILURE,
+      stdout: formatCliError(error.message)
+    };
+  }
+}
