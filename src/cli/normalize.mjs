@@ -21,3 +21,17 @@ export const NORMALIZE_USAGE = [
 ].join('\n');
 
 /** Parse arguments for the normalize command. */
+export function parseNormalizeArguments(argv) {
+  return parseCliArguments(argv, {
+    commands: ['normalize'],
+    usage: NORMALIZE_USAGE,
+    options: {
+      root: { alias: '-r', type: 'string', default: null },
+      out: { alias: '-o', type: 'string', default: null },
+      json: { alias: '-j', type: 'boolean', default: false },
+      quiet: { alias: '-q', type: 'boolean', default: false }
+    }
+  });
+}
+
+/** Build the normalization preview for every Markdown file in `root`. */
