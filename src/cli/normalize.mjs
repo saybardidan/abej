@@ -35,3 +35,50 @@ export function parseNormalizeArguments(argv) {
 }
 
 /** Build the normalization preview for every Markdown file in `root`. */
+export async function buildNormalizationPreview(root) {
+  const filenames = await listMarkdownFiles(root);
+  const files = [];
+  let changedFiles = 0;
+  let totalChanges = 0;
+  const rules = Object.create(null);
+
+  for (const filename of filenames) {
+    const record = await loadContent(resolve(root, filename), {
+      from: 'file',
+      filename,
+      maxDiagnostics: 0
+    });
+    const rulesForFile = Object.create(null);
+    let fileChanges = 0;
+    for (const change of record.normalization.changes) {
+      fileChanges += change.count;
+      rulesForFile[change.rule] = (rulesForFile[change.rule] ?? 0) + change.count;
+      rules[change.rule] = (rules[change.rule] ?? 0) + change.count;
+    }
+    totalChanges += fileChanges;
+    if (record.normalization.changed) changedFiles += 1;
+    files.push({
+      filename,
+      sha256: record.source.sha256,
+      changed: record.normalization.changed,
+      byteLength: record.source.byteLength,
+      normalizedByteLength: Buffer.byteLength(record.body.rawText + record.frontmatter.raw, 'utf8'),
+      changeCount: fileChanges,
+      rules: rulesForFile
+    });
+  }
+
+  files.sort((a, b) => compareNames(a.filename, b.filename));
+  return {
+    schemaVersion: '1.0.0',
+    readOnly: true,
+    summary: {
+      documentCount: files.length,
+      changedFiles,
+      unchangedFiles: files.length - changedFiles,
+      totalChanges,
+      rules
+    },
+    files
+  };
+}
