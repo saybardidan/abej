@@ -97,3 +97,34 @@ export function formatNormalizationText(preview) {
 }
 
 /** Run the normalize command programmatically. */
+export async function runNormalize(argv, { defaultRoot } = {}) {
+  let parsed;
+  try {
+    parsed = parseNormalizeArguments(argv);
+  } catch (error) {
+    return { preview: null, exitCode: EXIT_CODES.USAGE, stdout: formatCliError(error.message) };
+  }
+  if (parsed.help) {
+    return { preview: null, exitCode: EXIT_CODES.OK, stdout: NORMALIZE_USAGE + '\n' };
+  }
+
+  const root = parsed.values.root ? resolve(parsed.values.root) : resolve(defaultRoot ?? '.');
+  try {
+    const preview = await buildNormalizationPreview(root);
+    if (parsed.values.out) {
+      const outPath = resolve(parsed.values.out);
+      await mkdir(resolve(outPath, '..'), { recursive: true });
+      await writeFile(outPath, JSON.stringify(preview, null, 2) + '\n', 'utf8');
+    }
+    const stdout = parsed.values.json
+      ? JSON.stringify(preview, null, 2) + '\n'
+      : parsed.values.quiet ? '' : formatNormalizationText(preview);
+    return { preview, exitCode: EXIT_CODES.OK, stdout };
+  } catch (error) {
+    return {
+      preview: null,
+      exitCode: EXIT_CODES.FAILURE,
+      stdout: formatCliError(error.message)
+    };
+  }
+}
