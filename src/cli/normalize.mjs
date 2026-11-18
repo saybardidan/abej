@@ -82,3 +82,18 @@ export async function buildNormalizationPreview(root) {
     files
   };
 }
+
+/** Format a normalization preview as a concise text summary. */
+export function formatNormalizationText(preview) {
+  const { summary } = preview;
+  return [
+    'Normalization preview (read-only)',
+    `  documents:       ${summary.documentCount}`,
+    `  changed files:   ${summary.changedFiles}`,
+    `  unchanged files: ${summary.unchangedFiles}`,
+    `  total changes:   ${summary.totalChanges}`,
+    `  rules:           ${JSON.stringify(summary.rules)}`
+  ].join('\n') + '\n';
+}
+
+/** Run the normalize command programmatically. */
