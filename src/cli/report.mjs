@@ -44,3 +44,74 @@ export function parseReportArguments(argv) {
 }
 
 /** Run the report command programmatically. */
+export async function runReport(argv, { defaultRoot } = {}) {
+  let parsed;
+  try {
+    const result = parseReportArguments(argv);
+    if (!result.help && !['text', 'json'].includes(result.values.format)) {
+      throw new Error(`--format must be text or json, received: ${result.values.format}`);
+    }
+    parsed = result;
+  } catch (error) {
+    return { report: null, exitCode: EXIT_CODES.USAGE, stdout: formatCliError(error.message) };
+  }
+  if (parsed.help) {
+    return { report: null, exitCode: EXIT_CODES.OK, stdout: REPORT_USAGE + '\n' };
+  }
+
+  const root = parsed.values.root ? resolve(parsed.values.root) : resolve(defaultRoot ?? '.');
+  const asJson = parsed.values.format === 'json' ||
+    (parsed.values.out !== null && parsed.values.out.endsWith('.json'));
+
+  try {
+    const inventory = await buildInventory(root);
+    let baselineInventory = null;
+    let baselineManifest = null;
+    let currentManifest = null;
+
+    if (parsed.values.baseline) {
+      baselineInventory = await readJsonSnapshot(resolve(parsed.values.baseline), 'baseline inventory');
+    }
+    if (parsed.values.manifest) {
+      baselineManifest = await readJsonSnapshot(resolve(parsed.values.manifest), 'baseline manifest');
+      currentManifest = {
+        corpusDigest: inventory.corpusDigest,
+        documents: inventory.documents.map((doc) => ({
+          sourceFilename: doc.filename,
+          checksum: doc.sha256,
+          sizeBytes: doc.sizeBytes,
+          title: doc.title.headline,
+          category: doc.category
+        }))
+      };
+    }
+    const diagnosticsByFile = await collectDiagnostics(root, await (async () => {
+      const { listMarkdownFiles } = await import('../inventory.mjs');
+      return listMarkdownFiles(root);
+    })());
+    const report = buildReport({
+      inventory,
+      diagnosticsByFile,
+      baselineInventory,
+      baselineManifest,
+      currentManifest
+    });
+    const rendered = asJson ? formatJsonReport(report) : formatTextReport(report);
+    if (parsed.values.out) {
+      const outPath = resolve(parsed.values.out);
+      await mkdir(resolve(outPath, '..'), { recursive: true });
+      await writeFile(outPath, rendered, 'utf8');
+    }
+    return {
+      report,
+      exitCode: report.exitCode,
+      stdout: parsed.values.quiet ? '' : rendered
+    };
+  } catch (error) {
+    return {
+      report: null,
+      exitCode: EXIT_CODES.FAILURE,
+      stdout: formatCliError(error.message)
+    };
+  }
+}
