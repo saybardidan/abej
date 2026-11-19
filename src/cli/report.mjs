@@ -26,3 +26,21 @@ export const REPORT_USAGE = [
   '  -q, --quiet            Suppress stdout report',
   '  -h, --help             Show this help'
 ].join('\n');
+
+/** Parse arguments for the report command. */
+export function parseReportArguments(argv) {
+  return parseCliArguments(argv, {
+    commands: ['report'],
+    usage: REPORT_USAGE,
+    options: {
+      root: { alias: '-r', type: 'string', default: null },
+      out: { alias: '-o', type: 'string', default: null },
+      baseline: { alias: '-b', type: 'string', default: null },
+      manifest: { alias: '-m', type: 'string', default: null },
+      format: { type: 'string', default: 'text' },
+      quiet: { alias: '-q', type: 'boolean', default: false }
+    }
+  });
+}
+
+/** Run the report command programmatically. */
