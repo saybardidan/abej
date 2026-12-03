@@ -51,3 +51,44 @@ tests run via built-in `node --test`.
                      └───────────────────────────────────┘
 ```
 
+### CLI entrypoints
+
+| Module | Responsibility |
+| --- | --- |
+| `scripts/inventory-content.mjs` | Scans the root directory and writes or verifies `content/inventory.json`. |
+| `scripts/migrate-content.mjs` | Dispatches `plan`, `migrate`, `verify`, `rollback` with taxonomy, corpus-dir, and manifest options. |
+| `src/cli/args.mjs` | Shared `parseCliArguments`, `CliUsageError`, `EXIT_CODES` (`0` ok, `1` failure, `2` usage). Rejects unknown commands/options, missing values, and duplicate assignments. |
+| `src/cli/check.mjs` | `check` runner: builds an inventory, loads each document, aggregates diagnostics, compares baselines, and returns `{ report, exitCode, stdout }`. |
+| `src/cli/normalize.mjs` | `normalize` runner: preview-only per-file change counts and JSON/text change manifest; optional `--out` writes the preview, never the corpus. |
+| `src/cli/report.mjs` | `report` runner: text or JSON corpus diagnostic report with optional `--out`, `--baseline`, and `--manifest`. |
+
+### Core content pipeline
+
+The pipeline turns raw UTF-8 bytes into a typed, source-mapped `ContentRecord`
+(see [content-schema.md](content-schema.md)):
+
+1. **`src/core/types.mjs`** — frozen constants (`SCHEMA_VERSION`, `SEVERITIES`,
+   `DIAGNOSTIC_CODES`, `NORMALIZATION_RULES`, `DEFAULT_NORMALIZATION_OPTIONS`),
+   JSDoc typedefs, 0-based UTF-16 offset validation (`assertOffset`), location
+   and span construction (`locationAt`, `spanAt`), diagnostic creation and
+   formatting, and structural `validateContentRecord` checks.
+2. **`src/core/errors.mjs`** — the stable `ERROR_CATALOG` with severity,
+   category, recoverability, recovery action, and description for every code;
+   `ValidationError` / `createValidationError` / `formatValidationError`; and
+   strict/lenient policy helpers (`resolveValidationMode`, `shouldFail`).
+3. **`src/core/normalizer.mjs`** — resolves normalization options and applies
+   ordered rules: `strip-bom`, `strip-zero-width`, `normalize-line-endings`,
+   `expand-tabs`, `collapse-whitespace`, `trim-trailing-whitespace`,
+   `collapse-blank-lines`, `unicode-normalize`. Each rule returns a change
+   count and bounded `sourceLocation` list; `normalizeText` returns the text
+   plus a full `normalizationReport`.
+4. **`src/core/parser.mjs`** — parses YAML (`---`) and TOML (`+++`) frontmatter
+   into typed `frontmatterField` records (`scalar`, `list`, `multiline`,
+   `empty`) with per-field key/value locations, plus the first Markdown heading
+   and body text.
+5. **`src/core/loader.mjs`** — `buildContentRecord`, `loadContent`, and
+   `loadContentSync`. Enforces `DEFAULT_MAX_CONTENT_BYTES` (5 MiB) and
+   `DEFAULT_MAX_DIAGNOSTICS` (100), records `source` metadata (`kind`,
+   `filename`, `encoding`, `byteLength`, `hadBom`, `sha256`), and attaches
+   diagnostics from every pipeline stage.
+
