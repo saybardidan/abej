@@ -173,3 +173,42 @@ default migrated documents are marked `archived: true`; `--active` sets
 frontmatter against the manifest; `rollbackContent` restores original files
 from the manifest mapping.
 
+### Stage 5 — Verification and CI order
+
+A typical verification pass:
+
+```bash
+npm run inventory:check
+npm test
+node scripts/check-content.mjs check --baseline content/inventory.json
+node scripts/check-content.mjs normalize --out /tmp/normalization-preview.json
+node scripts/migrate-content.mjs plan
+```
+
+## Data flow and error handling
+
+- Every CLI maps argument errors to exit code `2` via `CliUsageError` or an
+  equivalent parse guard, runtime/I/O/drift failures to `1`, and success to `0`.
+- Core modules throw `TypeError` / `RangeError` for invalid API arguments and
+  return `ValidationError`-derived diagnostics for content problems; strict
+  vs lenient behavior is selected with `resolveValidationMode` and
+  `shouldFail`.
+- `summary.mjs` caps stored diagnostics (`maxDiagnostics` per document,
+  `maxIssues` per report) so a corrupt corpus cannot produce unbounded output.
+
+## Extension points
+
+- **New validation rules:** add a catalog entry in `src/core/errors.mjs`, a
+  rule entry in `config/validation-rules.json`, and allow the code in
+  `DIAGNOSTIC_CODES` (`src/core/types.mjs`) and `config/content-schema.json`.
+- **New categories:** append an ordered rule to
+  `config/content-categories.json`, add the id to
+  `config/validation-rules.json` (`categories.allowed`), and document the
+  migration impact in `CHANGELOG.md`.
+- **New CLI command:** add a parser/runner under `src/cli/` using
+  `parseCliArguments` and `EXIT_CODES`, then wire it into a script under
+  `scripts/` and document it in `README.md`.
+
+See [migration-policy.md](migration-policy.md) for invariant enforcement rules,
+[content-schema.md](content-schema.md) for record and JSON shapes, and
+[error-codes.md](error-codes.md) for the diagnostic catalog.
