@@ -92,3 +92,45 @@ The pipeline turns raw UTF-8 bytes into a typed, source-mapped `ContentRecord`
    `filename`, `encoding`, `byteLength`, `hadBom`, `sha256`), and attaches
    diagnostics from every pipeline stage.
 
+### Inventory and migration layer
+
+| Module | Responsibility |
+| --- | --- |
+| `src/encoding.mjs` | Fatal UTF-8 validation (`assertValidUtf8`), BOM detection/stripping, invisible-character detection with bounded offsets, line-ending statistics, SHA-256. |
+| `src/titles.mjs` | `normalizeTitle`, `titleKey`, `parseDocumentFilename` (year prefix, headline, `--source` suffix), and `findDuplicates` across exact content, headline, and stem. |
+| `src/inventory.mjs` | `listMarkdownFiles`, `inspectDocument`, `buildInventory`, `computeCorpusDigest` (SHA-256 over ordered `sha256  filename\n` lines), and `compareInventories` drift detection. |
+| `src/taxonomy.mjs` | Compiles ordered regex rules from `config/content-categories.json`, classifies parsed titles (first match wins), falls back to `general`, and summarizes category counts. |
+| `src/migration.mjs` | Frontmatter generation/YAML quoting, `planMigration`, `migrateContent`, `validateManifest`, `verifyMigration`, `rollbackContent`; defaults to `content/corpus` and `content/manifest.json`. |
+
+### Reporting layer
+
+`src/reporting/summary.mjs` aggregates encoding statistics, metadata coverage,
+diagnostics (`summarizeDiagnostics` with `maxIssues`), duplicate issues
+(`duplicateIssues`), and baseline drift (`compareManifests` and inventory
+diffs). `buildReport` computes `status` (`pass` / `warn` / `fail`) and
+`exitCode` (`1` only on `fail`, or when `--strict` promotes non-pass status),
+then `formatTextReport` / `formatJsonReport` render deterministic output.
+Configuration lives in `config/content-schema.json`,
+`config/validation-rules.json`, and `config/content-categories.json`.
+
+## Content lifecycle
+
+```text
+1. Inherit top-level *.md corpus (500 files, CRLF, 226 files with U+FEFF)
+        │
+        ▼
+2. inventory-content.mjs  ──► content/inventory.json (baseline snapshot)
+        │                     corpusDigest + per-file sha256
+        ▼
+3. Core pipeline           ──► ContentRecord (in-memory only)
+   loadContent → normalizeText → parseFrontmatter → diagnostics
+        │
+        ├── check           (read-only diagnostics + baseline delta)
+        ├── normalize       (read-only change preview)
+        ├── report          (read-only text/JSON report)
+        ▼
+4. migration pipeline      ──► plan → migrate → verify → rollback
+   classifyTitle + buildFrontmatter → content/corpus/*.md
+                                    → content/manifest.json
+```
+
