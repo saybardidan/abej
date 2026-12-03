@@ -193,6 +193,6 @@ are stable public identifiers; breaking changes include migration notes.
 - `package.json`, `README.md`: project scripts, documentation, and baseline
   metrics.
 
-### Notes
+### Migration notes
 
 - No Markdown document body or filename was modified in this milestone.
