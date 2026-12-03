@@ -36,3 +36,12 @@ corresponding `package.json`, `README.md`, and `CHANGELOG.md` update.
   are 1-based. Use `assertOffset`, `locationAt`, and `spanAt` from
   `src/core/types.mjs`.
 
+## Corpus and fixtures
+
+- The 500 top-level `*.md` files are the **inherited baseline**. Do not edit,
+  rename, re-encode, or delete them as part of routine feature work.
+- Put new regression cases in `test/fixtures/` and add a row to
+  `test/fixtures/README.md`. Fixtures are isolated from the top-level corpus.
+- After any intentional corpus or config change, regenerate or verify the
+  snapshot with `npm run inventory` / `npm run inventory:check`.
+
