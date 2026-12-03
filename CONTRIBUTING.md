@@ -18,3 +18,21 @@ All commands run with Node.js 22 or newer (`node --test`, native ESM). Do not
 add runtime or dev npm dependencies without an explicit design decision and a
 corresponding `package.json`, `README.md`, and `CHANGELOG.md` update.
 
+## Repository conventions
+
+- **ESM `.mjs` only** for runtime and test code; erasable type syntax is fine
+  in `.ts`, but the current codebase uses plain `.mjs` with JSDoc typedefs.
+- **Sort deterministically** with `compareNames` (code-point order), never with
+  locale-dependent `Array.prototype.sort()` defaults for filenames.
+- **Use frozen constants** for vocabularies and version strings; keep
+  `schemaVersion` values in sync across `src/`, `config/`, and docs.
+- **Stable error codes:** reuse a catalog code from `src/core/errors.mjs` or
+  add a new one per [docs/error-codes.md](docs/error-codes.md). Never repurpose
+  an existing code or change its severity without a migration note.
+- **Read-only by default:** new commands must not alter top-level `*.md` files.
+  Any write to corpus data must be guarded by a checksummed manifest and
+  support verification and rollback.
+- **Location math:** offsets are 0-based UTF-16 code units; lines and columns
+  are 1-based. Use `assertOffset`, `locationAt`, and `spanAt` from
+  `src/core/types.mjs`.
+
