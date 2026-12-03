@@ -45,3 +45,20 @@ corresponding `package.json`, `README.md`, and `CHANGELOG.md` update.
 - After any intentional corpus or config change, regenerate or verify the
   snapshot with `npm run inventory` / `npm run inventory:check`.
 
+## Change workflow
+
+1. Create a focused branch/change set for one logical concern (config/types,
+   core logic, tests, or docs).
+2. Add or update unit tests in `test/*.test.mjs` for every new boundary check,
+   error path, or CLI exit code.
+3. Run `npm test` and `npm run inventory:check` before finalizing.
+4. Update documentation in the same change set:
+   - `README.md` for command/usage or baseline changes.
+   - `docs/architecture.md` for module/flow changes.
+   - `docs/content-schema.md` for schema, config, or manifest changes.
+   - `docs/error-codes.md` for any diagnostic or exit-code change.
+   - `CHANGELOG.md` with a dated entry under the Asia/Shanghai calendar.
+5. For schema or CLI behavior changes, include **Migration notes** in
+   `CHANGELOG.md`: required regeneration commands, affected snapshots, and
+   backward-incompatible behavior.
+
