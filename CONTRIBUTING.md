@@ -62,3 +62,20 @@ corresponding `package.json`, `README.md`, and `CHANGELOG.md` update.
    `CHANGELOG.md`: required regeneration commands, affected snapshots, and
    backward-incompatible behavior.
 
+## Testing guidance
+
+- Use `node:test` (`test`, `describe`) and `node:assert/strict`.
+- Test happy paths plus boundaries: empty input, BOM/zero-width characters,
+  CRLF/LF mixes, malformed YAML/TOML frontmatter, duplicate keys/ids/slugs,
+  byte/field limits, unsafe paths, invalid UTF-8, and CLI exit codes `0/1/2`.
+- Keep tests fast and independent of working-directory state; use temporary
+  directories for any generated output.
+
+## Commit and review checklist
+
+- [ ] `npm test` passes.
+- [ ] `npm run inventory:check` passes (or inventory regenerated deliberately).
+- [ ] No inherited `*.md` document body was modified unintentionally.
+- [ ] Public constants, error codes, and exit codes remain backward compatible
+      or are documented as breaking in `CHANGELOG.md`.
+- [ ] Docs (`README.md`, `docs/`, `CONTRIBUTING.md`) match the implementation.
