@@ -60,3 +60,35 @@ explicitly marked as original:
 }
 ```
 
+### Top-level fields
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `type` | `"content"` | Constant discriminant (`RECORD_TYPES.CONTENT`). |
+| `schemaVersion` | `"1.0.0"` | Constant (`SCHEMA_VERSION`). |
+| `source` | `sourceInfo` | Exact source bytes metadata; `kind` is `buffer` \| `string` \| `file`. |
+| `location` | `recordLocation` | `document` and `body` spans; `frontmatter` is `null` when absent. |
+| `frontmatter` | `frontmatter` | `format` is `yaml` \| `toml` \| `none`; see below. |
+| `body` | `body` | Normalized `text`, untouched `rawText`, `lineCount`, optional `heading`, `location`. |
+| `normalization` | `normalizationReport` | Full audit trail of in-memory transforms. |
+| `diagnostics` | `diagnostic[]` | Structured diagnostics with stable codes. |
+
+### `frontmatter` and `frontmatterField`
+
+`frontmatter.data` values are restricted to `string`, `number`, `boolean`,
+`null`, or `string[]`. Each parsed entry appears in `frontmatter.fields` with:
+
+- `key`, `value`, `valueType` (`scalar` \| `list` \| `multiline` \| `empty`),
+  `raw` (original line text),
+- `location`, `keyLocation`, `valueLocation` (all `sourceLocation`).
+
+YAML frontmatter is delimited by `---`; TOML frontmatter by `+++`. Repeated keys
+emit `DUPLICATE_FRONTMATTER_KEY` (last value wins). Malformed lines emit
+`MALFORMED_FRONTMATTER_LINE`; unclosed or malformed fences emit
+`UNCLOSED_FRONTMATTER` / `MALFORMED_FRONTMATTER` with recovery `treat-as-body`.
+
+### `body.heading`
+
+The first ATX heading (`#{1,6}`) yields `{ text, level, location }` with
+`1 <= level <= 6`; otherwise `heading` is `null`.
+
