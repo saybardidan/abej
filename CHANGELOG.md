@@ -195,4 +195,6 @@ are stable public identifiers; breaking changes include migration notes.
 
 ### Migration notes
 
-- No Markdown document body or filename was modified in this milestone.
+- Initial baseline: `corpusDigest`
+  `d0c560a916d7a99167252fadda30e176c6784f543c8ca2f3dd6c65ab9a51df95`.
+  No Markdown document body or filename was modified in this milestone.
