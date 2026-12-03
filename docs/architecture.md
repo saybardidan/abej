@@ -134,3 +134,42 @@ Configuration lives in `config/content-schema.json`,
                                     → content/manifest.json
 ```
 
+### Stage 1 — Inventory (baseline)
+
+`listMarkdownFiles` discovers top-level `*.md` files at run time; no document
+count is hard-coded. `inspectDocument` reads raw bytes, asserts strict UTF-8,
+collects BOM/zero-width/noncharacter counts and bounded positions, line-ending
+distribution, filename title fields, duplicate flags, and SHA-256.
+`buildInventory` adds `schemaVersion`, `policyVersion`, `corpusLabel`,
+`corpusDigest`, `summary`, and `duplicates`. `npm run inventory:check`
+compares the checked-in JSON to a live scan without writing.
+
+### Stage 2 — Load and normalize
+
+`loadContent` accepts a file path, Buffer, or string (`source.kind`: `file` |
+`buffer` | `string`). It checks byte limits, validates UTF-8, strips the BOM
+and invisible code points in memory, resolves line endings to `LF` by default,
+and parses frontmatter and headings. `normalization.stats` and
+`normalization.changes` make every transformation auditable; diagnostics use
+stable codes from [error-codes.md](error-codes.md).
+
+### Stage 3 — Diagnose and report
+
+`check`, `normalize`, and `report` are read-only consumers of the inventory and
+core pipeline. `check --strict` fails on warnings/info as well as errors;
+`report` fails on error-severity issues and exits `0` for clean or warning-only
+runs. `--baseline` compares against a previous inventory; `--manifest`
+compares against a previous migration manifest.
+
+### Stage 4 — Reversible migration
+
+`planMigration` produces a manifest without writing corpus files.
+`migrateContent` classifies each document via `config/content-categories.json`,
+generates YAML frontmatter (`id`, `title`, `sourceFilename`, `category`,
+`checksum`, `archived`), writes to `content/corpus/<id>.md` (resolving name
+conflicts), and writes `content/manifest.json` with a `corpusDigest`. By
+default migrated documents are marked `archived: true`; `--active` sets
+`archived: false`. `verifyMigration` checks every migrated file's checksum and
+frontmatter against the manifest; `rollbackContent` restores original files
+from the manifest mapping.
+
