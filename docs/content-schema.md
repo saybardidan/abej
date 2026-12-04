@@ -202,3 +202,38 @@ classification for overlapping filenames. Record the affected categories in
 at run time. `compareInventories(expected, actual)` reports added, removed, and
 checksum-changed files as sorted human-readable drift lines.
 
+## Migration manifest (`content/manifest.json`)
+
+Produced by `planMigration` / `migrateContent` and consumed by `verifyMigration`
+and `rollbackContent`; schema version `1.0.0`. Default output directory is
+`content/corpus` with default manifest path `content/manifest.json`. Each
+document entry maps the original `sourceFilename` and its `checksum` to a
+generated `id`, category, frontmatter fields, and migrated path. `summary`
+contains `documentCount`, `totalBytes`, and `categoryCounts`; `corpusDigest`
+tracks the whole corpus. `validateManifest` enforces the schema before reads;
+`verifyMigration` checks each migrated file's checksum and `archived` flag.
+
+## Report JSON (`src/reporting/summary.mjs`)
+
+`REPORT_SCHEMA_VERSION` is `1.0.0`. `buildReport` returns `status` (`pass`,
+`warn`, `fail`), `exitCode`, `summary` (`encoding`, `metadata`, `validation`),
+`inventoryDrift`, `manifestComparison`, and sorted `issues` capped by
+`maxIssues` (default 500). `formatJsonReport` serializes this object;
+`formatTextReport` renders the same fields for terminals.
+
+## Normalization preview JSON (`normalize`)
+
+`schemaVersion: "1.0.0"`, `readOnly: true`, `summary` (`documentCount`,
+`changedFiles`, `unchangedFiles`, `totalChanges`, `rules`), and `files` sorted
+by filename with `sha256`, `byteLength`, `normalizedByteLength`, `changed`,
+`changeCount`, and per-rule `rules` counts.
+
+## Schema evolution rules
+
+1. Bump `schemaVersion` for any breaking field addition, removal, or semantic
+   change; additive optional fields without semantic change may keep `1.0.0`
+   but must be documented in `CHANGELOG.md`.
+2. Update `config/content-schema.json`, `src/core/types.mjs` constants, and
+   `test/` assertions in the same change set.
+3. Add migration notes to `CHANGELOG.md` describing how to regenerate affected
+   snapshots and which commands change behavior.
