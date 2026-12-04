@@ -43,6 +43,8 @@ rather than assuming a fixed count. Re-run the generator after any corpus change
 ## Requirements
 
 - Node.js >= 22 (ESM, built-in `node --test`). No npm dependencies.
+- Filesystem read access to the corpus root; write access only for explicit
+  generation/migration commands.
 
 ## Usage
 
