@@ -149,3 +149,56 @@ Because rules are ordered, adding a rule above an existing one changes
 classification for overlapping filenames. Record the affected categories in
 `CHANGELOG.md` whenever the taxonomy is edited.
 
+## Inventory JSON (`content/inventory.json`)
+
+```json
+{
+  "schemaVersion": "1.0.0",
+  "policyVersion": "1.0.0",
+  "corpusLabel": ".",
+  "corpusDigest": "<sha256 over ordered 'sha256  filename\\n' lines>",
+  "summary": {
+    "documentCount": 500,
+    "totalBytes": 1913407,
+    "validUtf8Count": 500,
+    "bomCount": 0,
+    "zeroWidthFileCount": 226,
+    "totalInvisibleCharacters": 281,
+    "lineEndingDistribution": {},
+    "duplicateGroupCount": {}
+  },
+  "duplicates": {
+    "identicalContent": [],
+    "duplicateHeadlines": [],
+    "duplicateStems": []
+  },
+  "documents": [
+    {
+      "filename": "...",
+      "sizeBytes": 3815,
+      "diskSizeBytes": 3815,
+      "sha256": "<64 lowercase hex digits>",
+      "encoding": "utf-8",
+      "validUtf8": true,
+      "bom": false,
+      "zeroWidth": { "FEFF": 1 },
+      "zeroWidthLabels": { "FEFF": "ZERO WIDTH NO-BREAK SPACE / BOM" },
+      "zeroWidthPositions": { "FEFF": [12] },
+      "invisibleTotal": 1,
+      "lineEndings": { "crlf": 34, "lfOnly": 0, "crOnly": 0, "dominant": "CRLF" },
+      "title": {},
+      "category": "general",
+      "flags": {
+        "duplicateContent": false,
+        "duplicateHeadline": false,
+        "duplicateStem": false
+      }
+    }
+  ]
+}
+```
+
+`inspection` is corpus-driven: `listMarkdownFiles` reads top-level `*.md` files
+at run time. `compareInventories(expected, actual)` reports added, removed, and
+checksum-changed files as sorted human-readable drift lines.
+
