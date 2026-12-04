@@ -81,3 +81,31 @@ or `<document>` as the prefix. `createDiagnostic` in `src/core/types.mjs`
 produces plain diagnostic objects with the shape required by
 `config/content-schema.json`.
 
+## CLI exit codes
+
+Shared by `src/cli/args.mjs` and the standalone scripts:
+
+| Code | Meaning |
+| --- | --- |
+| `0` | Success (`pass` or `warn` report status; `--help`). |
+| `1` | Validation/drift/I/O failure, or `--strict` promotion of a non-pass report. |
+| `2` | Invalid CLI usage: unknown command or option, missing option value, duplicate option, unexpected positional argument, invalid `--format`. |
+
+Notes:
+
+- `inventory-content.mjs --check` exits `1` on drift or unreadable inventory.
+- `migrate-content.mjs verify` exits `1` when any problem is reported.
+- `check` returns `1` on `fail` status or when `--strict` is set and status is
+  not `pass`; `report` returns `1` only on `fail` status.
+
+## Adding a code
+
+1. Add an entry to `ERROR_CATALOG` in `src/core/errors.mjs` with severity,
+   category, `recoverable`, `recovery`, and description.
+2. If emitted by the core pipeline, add it to `DIAGNOSTIC_CODES` in
+   `src/core/types.mjs` and to the diagnostic `code` enum in
+   `config/content-schema.json`.
+3. Add a rule descriptor to `config/validation-rules.json` if validated by the
+   rule engine, plus unit tests for emit and formatting.
+4. Document the code here and add an entry to `CHANGELOG.md`; never reuse or
+   rename an existing code.
