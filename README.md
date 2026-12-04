@@ -1,10 +1,25 @@
 # Markdown Corpus Inventory & Migration Scaffold
 
-A zero-dependency Node.js scaffold for auditing and safely migrating the
-inherited Markdown corpus in this repository. The baseline snapshot records
-every document's size, UTF-8 validity, BOM/zero-width characters, line endings,
-duplicate-title groupings, and SHA-256 checksum **without modifying any
-document body**.
+A zero-dependency Node.js (>= 22) scaffold for auditing, validating,
+normalizing, and reversibly migrating the inherited Markdown corpus in this
+repository. The baseline snapshot records every document's size, UTF-8
+validity, BOM/zero-width characters, line endings, duplicate-title groupings,
+and SHA-256 checksum **without modifying any document body**.
+
+## Contents
+
+- [Baseline](#baseline-2026-10-21)
+- [Requirements](#requirements)
+- [Quick start](#quick-start)
+- [Architecture overview](#architecture-overview)
+- [Content lifecycle](#content-lifecycle)
+- [Command reference](#command-reference)
+- [Configuration guide](#configuration-guide)
+- [Error-code catalog](#error-code-catalog)
+- [Project layout](#project-layout)
+- [Inventory JSON shape](#inventory-json-shape)
+- [Migration notes](#migration-notes)
+- [Documentation index](#documentation-index)
 
 ## Baseline (2026-10-21)
 
