@@ -92,3 +92,60 @@ emit `DUPLICATE_FRONTMATTER_KEY` (last value wins). Malformed lines emit
 The first ATX heading (`#{1,6}`) yields `{ text, level, location }` with
 `1 <= level <= 6`; otherwise `heading` is `null`.
 
+### `normalizationReport`
+
+`options` (`normalizationOptions`) contains `stripBom`, `stripZeroWidth`,
+`lineEnding` (`LF` \| `CRLF` \| `preserve`), `collapseWhitespace`,
+`maxBlankLines` (`0..10`), `unicodeNormalization` (`NFC` \| `none`), and
+`maxChangeLocations` (`0..1000`). Defaults in `DEFAULT_NORMALIZATION_OPTIONS`
+are `true, true, 'LF', true, 2, 'NFC', 25`.
+
+`stats` contains non-negative integer counts: `bomRemoved`,
+`zeroWidthRemoved`, `lineEndingsConverted`, `tabsExpanded`,
+`whitespaceRunsCollapsed`, `trailingWhitespaceTrimmed`,
+`blankLinesCollapsed`, `invisibleRemaining`.
+
+`changes` is an array of `{ rule, count, locations }` where `count >= 1` and
+`rule` is one of `strip-bom`, `strip-zero-width`, `normalize-line-endings`,
+`expand-tabs`, `collapse-whitespace`, `trim-trailing-whitespace`,
+`collapse-blank-lines`, `unicode-normalize`. `locations` is bounded by
+`maxChangeLocations`.
+
+### `diagnostic`
+
+Required: `code`, `severity` (`info` \| `warning` \| `error`), `message`,
+`location`. Optional: `details` (object). See [error-codes.md](error-codes.md)
+for the full code catalog. `formatDiagnostic` renders
+`line:column [SEVERITY][CODE] message`.
+
+## Validation configuration (`config/validation-rules.json`)
+
+| Section | Purpose |
+| --- | --- |
+| `modes.strict` | `failOn: ["error"]`, `recover: false`; any error diagnostic aborts collection. |
+| `modes.lenient` | `failOn: []`, `recover: true`; collect all diagnostics and apply recovery defaults. |
+| `limits` | `minTitleLength: 1`, `maxTitleLength: 240`, `maxFrontmatterBytes: 65536`, `maxFieldCount: 100`, `maxFields: 100`, `maxIdLength: 128`, `maxSlugLength: 200`, `maxFilenameLength: 255`, `maxPathDepth: 1`, `maxDiagnostics: 200`. |
+| `identifiers` | `idPattern`, `slugPattern`, `categoryPattern` regular expressions. |
+| `requiredFields` | `id`, `title`, `category`. |
+| `optionalFields` | `slug`, `sourceFilename`, `checksum`, `archived`, `date`, `tags`, `description`. |
+| `categories` | `allowed`: `official`, `rankings`, `education`, `analysis`, `community`, `general`; `fallback`: `general`. |
+| `unsafePathSegments` | Traversal, `.`/`~`, and Windows reserved device names (`CON`, `PRN`, `AUX`, `NUL`, `COM1..9`, `LPT1..9`). |
+| `rules` | Ordered rule descriptors `{ id, code, severity, enabled, description }`. |
+
+## Taxonomy (`config/content-categories.json`)
+
+`fallbackCategory` is `general`. `rules` are evaluated **in order, first match
+wins**, using regex `prefixPatterns` over the parsed filename prefix:
+
+| Order | Category id | Label |
+| --- | --- | --- |
+| 1 | `official` | Official & Announcements |
+| 2 | `rankings` | Rankings & Lists |
+| 3 | `education` | Education & Guides |
+| 4 | `analysis` | Analysis & Insight |
+| 5 | `community` | Community & Social |
+
+Because rules are ordered, adding a rule above an existing one changes
+classification for overlapping filenames. Record the affected categories in
+`CHANGELOG.md` whenever the taxonomy is edited.
+
