@@ -61,3 +61,23 @@ parser. All nine are present in `ERROR_CATALOG` above with identical severities:
 | `CONTENT_TOO_LARGE` | error | `src/core/loader.mjs` byte-limit check |
 | `SCHEMA_VIOLATION` | error | `validateContentRecord` (`src/core/types.mjs`) |
 
+## Reading diagnostics
+
+`ValidationError` is a throwable `Error` subclass carrying `code`, `severity`,
+`category`, `recoverable`, `recovery`, `location`, and optional `details`:
+
+```js
+import { createValidationError, formatValidationError } from './src/core/errors.mjs';
+
+const error = createValidationError('INVALID_CATEGORY', 'Unknown category: spam', {
+  offset: 42, line: 3, column: 9
+});
+console.log(formatValidationError(error.toDiagnostic()));
+// 3:9 [ERROR][INVALID_CATEGORY] Unknown category: spam
+```
+
+If `location.line` is absent, `formatValidationError` uses `diagnostic.source`
+or `<document>` as the prefix. `createDiagnostic` in `src/core/types.mjs`
+produces plain diagnostic objects with the shape required by
+`config/content-schema.json`.
+
