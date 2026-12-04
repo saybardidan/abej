@@ -19,3 +19,28 @@ serialized by `ValidationError.toDiagnostic()` contains `code`, `severity`,
   (collect all diagnostics and apply deterministic recovery). `shouldFail`
   accepts an explicit `failOn` severity list override.
 
+## Catalog (20 codes)
+
+| Code | Severity | Category | Recoverable | Recovery | Description |
+| --- | --- | --- | --- | --- | --- |
+| `EMPTY_CONTENT` | error | content | no | `skip-record` | Document has no body content and no frontmatter. |
+| `MALFORMED_FRONTMATTER` | error | frontmatter | yes | `treat-as-body` | Frontmatter fence or TOML table header is malformed. |
+| `UNCLOSED_FRONTMATTER` | error | frontmatter | yes | `treat-as-body` | Frontmatter opening fence has no closing delimiter. |
+| `MALFORMED_FRONTMATTER_LINE` | warning | frontmatter | yes | `skip-record` | A frontmatter line does not match `key: value` syntax. |
+| `DUPLICATE_FRONTMATTER_KEY` | warning | frontmatter | yes | `none` | A frontmatter key appears more than once; last value wins. |
+| `FRONTMATTER_TOO_LARGE` | error | limit | no | `skip-record` | Frontmatter exceeds configured byte or field limits (`maxFrontmatterBytes: 65536`, `maxFieldCount: 100`). |
+| `MISSING_REQUIRED_FIELD` | error | metadata | yes | `default-field` | A required frontmatter field (`id`, `title`, `category`) is missing or blank. |
+| `INVALID_IDENTIFIER` | error | identity | yes | `sanitize` | An `id`, `slug`, or filename violates syntax or length rules. |
+| `TITLE_TOO_LONG` | error | limit | yes | `truncate` | Title exceeds `maxTitleLength` (240 characters). |
+| `INVALID_CATEGORY` | error | metadata | yes | `default-field` | Category is not in the allowed taxonomy (falls back to `general`). |
+| `DUPLICATE_ID` | error | identity | yes | `sanitize` | Document `id` is already used by another record in this batch. |
+| `DUPLICATE_SLUG` | error | identity | yes | `sanitize` | Document `slug` is already used by another record in this batch. |
+| `UNSAFE_PATH_SEGMENT` | error | path | no | `skip-record` | Path contains a traversal, absolute, drive, or reserved device segment. |
+| `INVALID_UTF8` | error | content | yes | `sanitize` | Input bytes are not valid UTF-8 (fatal decoder). |
+| `CONTENT_TOO_LARGE` | error | limit | no | `skip-record` | Input exceeds `maxContentBytes` (default 5 MiB). |
+| `LEADING_BOM` | info | content | yes | `none` | Leading UTF-8 BOM detected; source bytes are preserved. |
+| `INVISIBLE_CHARACTER` | info | content | yes | `none` | Invisible code point (`U+FEFF`, zero-width, noncharacter) detected. |
+| `SCHEMA_VIOLATION` | error | schema | no | `skip-record` | Generated record violates `config/content-schema.json`. |
+| `UNCLOSED_FRONTMATTER` / parser diagnostics | — | — | — | — | See parser notes below. |
+| `DUPLICATE_FRONTMATTER_KEY` / parser diagnostics | — | — | — | — | See parser notes below. |
+
