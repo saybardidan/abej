@@ -44,3 +44,20 @@ serialized by `ValidationError.toDiagnostic()` contains `code`, `severity`,
 | `UNCLOSED_FRONTMATTER` / parser diagnostics | — | — | — | — | See parser notes below. |
 | `DUPLICATE_FRONTMATTER_KEY` / parser diagnostics | — | — | — | — | See parser notes below. |
 
+### Core-loader diagnostic codes (`DIAGNOSTIC_CODES`)
+
+`src/core/types.mjs` exposes nine codes emitted by the loader, normalizer, and
+parser. All nine are present in `ERROR_CATALOG` above with identical severities:
+
+| Code | Severity | Emitted by |
+| --- | --- | --- |
+| `INVALID_UTF8` | error | `loadContent` / `buildContentRecord` UTF-8 validation |
+| `LEADING_BOM` | info | BOM detection (`src/encoding.mjs`, `src/core/normalizer.mjs`) |
+| `INVISIBLE_CHARACTER` | info | invisible-character detection (`src/encoding.mjs`) |
+| `MALFORMED_FRONTMATTER` | error | `src/core/parser.mjs` fence/header check |
+| `UNCLOSED_FRONTMATTER` | error | `src/core/parser.mjs` closing-delimiter check |
+| `MALFORMED_FRONTMATTER_LINE` | warning | `src/core/parser.mjs` `key: value` parsing |
+| `DUPLICATE_FRONTMATTER_KEY` | warning | `src/core/parser.mjs` duplicate key detection |
+| `CONTENT_TOO_LARGE` | error | `src/core/loader.mjs` byte-limit check |
+| `SCHEMA_VIOLATION` | error | `validateContentRecord` (`src/core/types.mjs`) |
+
