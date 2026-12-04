@@ -46,7 +46,7 @@ rather than assuming a fixed count. Re-run the generator after any corpus change
 - Filesystem read access to the corpus root; write access only for explicit
   generation/migration commands.
 
-## Usage
+## Quick start
 
 ```bash
 npm run inventory          # regenerate content/inventory.json
