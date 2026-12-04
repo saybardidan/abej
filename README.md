@@ -52,6 +52,47 @@ rather than assuming a fixed count. Re-run the generator after any corpus change
 npm run inventory          # regenerate content/inventory.json
 npm run inventory:check    # verify checked-in inventory against disk (read-only)
 npm test                   # run unit and CLI integration tests
+node scripts/migrate-content.mjs plan
+```
+
+## Architecture overview
+
+The codebase is organized into five layers with a strict dependency direction:
+
+1. **CLI entrypoints** (`scripts/inventory-content.mjs`,
+   `scripts/migrate-content.mjs`, `src/cli/*.mjs`) parse arguments and map them
+   to exit codes `0` (success), `1` (failure/drift), and `2` (usage error).
+2. **Core content pipeline** (`src/core/types.mjs`, `errors.mjs`,
+   `normalizer.mjs`, `parser.mjs`, `loader.mjs`) converts raw UTF-8 bytes into a
+   location-aware, schema-versioned `ContentRecord` with structured diagnostics.
+3. **Inventory & migration layer** (`src/encoding.mjs`, `titles.mjs`,
+   `inventory.mjs`, `taxonomy.mjs`, `migration.mjs`) handles byte-exact
+   inspection, ordering, duplicate grouping, classification, and reversible
+   manifest-driven migration.
+4. **Reporting layer** (`src/reporting/summary.mjs`) aggregates encoding,
+   metadata, duplicate, and validation summaries into deterministic text or
+   JSON reports with baseline drift comparisons.
+5. **Configuration & snapshots** (`config/*.json`, `content/inventory.json`,
+   `test/fixtures/`) provide the versioned contracts and isolated fixtures.
+
+Core guarantees: source bytes are never rewritten by read-only commands,
+SHA-256 hashes cover exact on-disk bytes (BOM and CRLF included), filename
+ordering uses code-point comparison, and error codes are stable public IDs.
+
+See [docs/architecture.md](docs/architecture.md) for the full layer diagram,
+module responsibilities, and extension points.
+
+## Content lifecycle
+
+```text
+inherited top-level *.md corpus
+  └─ inventory-content.mjs ──► content/inventory.json (baseline + corpusDigest)
+       └─ loadContent (read-only): validate UTF-8 → normalize in memory → parse frontmatter → diagnostics
+            ├─ check      : diagnostics + optional baseline/manifest delta
+            ├─ normalize  : read-only change preview (counts per rule)
+            ├─ report     : text/JSON corpus diagnostic report
+            └─ migration  : plan → migrate → verify → rollback
+                              └─ content/corpus/*.md + content/manifest.json
 ```
 
 Direct CLI options:
