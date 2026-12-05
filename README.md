@@ -95,7 +95,31 @@ inherited top-level *.md corpus
                               └─ content/corpus/*.md + content/manifest.json
 ```
 
-Direct CLI options:
+1. **Inventory:** `listMarkdownFiles` discovers top-level `*.md` files;
+   `inspectDocument` records size, SHA-256, encoding, invisible characters,
+   line endings, parsed title, category, and duplicate flags.
+   `corpusDigest` hashes the ordered `sha256  filename\n` lines.
+2. **Load & normalize:** `loadContent` enforces the 5 MiB byte limit, validates
+   UTF-8 strictly, and records normalization changes (`strip-bom`,
+   `strip-zero-width`, `normalize-line-endings`, `expand-tabs`,
+   `collapse-whitespace`, `trim-trailing-whitespace`, `collapse-blank-lines`,
+   `unicode-normalize`) in `normalization.stats` / `normalization.changes`.
+3. **Diagnose:** `check`, `normalize`, and `report` consume the pipeline without
+   writing to the corpus. `--baseline` and `--manifest` enable incremental
+   drift checks.
+4. **Migrate (optional):** `planMigration` previews the target manifest;
+   `migrateContent` classifies documents using ordered taxonomy rules, adds
+   YAML frontmatter (`id`, `title`, `sourceFilename`, `category`, `checksum`,
+   `archived`), writes to `content/corpus/`, and writes
+   `content/manifest.json`. `verifyMigration` checks checksums and frontmatter;
+   `rollbackContent` restores originals from the manifest.
+
+See [docs/migration-policy.md](docs/migration-policy.md) for invariants and
+[docs/content-schema.md](docs/content-schema.md) for all record shapes.
+
+## Command reference
+
+### `npm run inventory` / `npm run inventory:check`
 
 ```bash
 node scripts/inventory-content.mjs [--root <dir>] [--out <file>] [--check] [--json] [--quiet]
