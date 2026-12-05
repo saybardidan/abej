@@ -260,6 +260,9 @@ config/content-schema.json      ContentRecord JSON Schema (1.0.0)
 config/validation-rules.json    limits, modes, rule descriptors (1.0.0)
 config/content-categories.json  ordered category taxonomy (1.0.0)
 content/inventory.json          checked-in baseline snapshot
+docs/architecture.md            layer map + lifecycle + extension points
+docs/content-schema.md          record, config, manifest & report schemas
+docs/error-codes.md             diagnostic catalog + exit codes
 docs/migration-policy.md        non-destructive migration rules
 test/                           unit + CLI integration tests
 ```
