@@ -240,6 +240,16 @@ semantics, and rules for adding codes, see
 
 ```text
 scripts/inventory-content.mjs   CLI inventory generator / verifier
+scripts/migrate-content.mjs     CLI plan/migrate/verify/rollback
+src/cli/args.mjs                shared argument parser + EXIT_CODES
+src/cli/check.mjs               read-only diagnostics runner
+src/cli/normalize.mjs           read-only normalization preview runner
+src/cli/report.mjs              text/JSON report runner
+src/core/types.mjs              constants, location math, structural validation
+src/core/errors.mjs             ERROR_CATALOG + ValidationError + strict/lenient
+src/core/normalizer.mjs         ordered normalization rules + change report
+src/core/parser.mjs             YAML/TOML frontmatter + heading parser
+src/core/loader.mjs             buildContentRecord / loadContent / loadContentSync
 src/encoding.mjs                UTF-8 validation, BOM & zero-width detection, SHA-256
 src/titles.mjs                  filename parsing, normalization, duplicate grouping
 src/inventory.mjs               corpus scanning, inventory building, drift comparison
