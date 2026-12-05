@@ -122,7 +122,7 @@ See [docs/migration-policy.md](docs/migration-policy.md) for invariants and
 ### `npm run inventory` / `npm run inventory:check`
 
 ```bash
-node scripts/inventory-content.mjs [--root <dir>] [--out <file>] [--check] [--json] [--quiet]
+node scripts/inventory-content.mjs [--root <dir>] [--out <file>] [--check] [--json] [--quiet] [--help]
 ```
 
 - `--root` / `-r`: directory to scan (default: repository root).
