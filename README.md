@@ -137,6 +137,105 @@ node scripts/inventory-content.mjs [--root <dir>] [--out <file>] [--check] [--js
 Exit codes: `0` success, `1` drift or unreadable inventory in `--check`, `2`
 invalid CLI arguments.
 
+### `scripts/migrate-content.mjs`
+
+```bash
+node scripts/migrate-content.mjs <migrate|verify|rollback|plan> [options]
+```
+
+| Option | Alias | Default | Description |
+| --- | --- | --- | --- |
+| `--root <dir>` | `-r` | repository root | Corpus root directory. |
+| `--taxonomy <file>` | `-t` | `config/content-categories.json` | Category taxonomy JSON. |
+| `--corpus-dir <dir>` | `-d` | `content/corpus` | Migrated corpus directory relative to root. |
+| `--manifest <file>` | `-m` | `content/manifest.json` | Manifest JSON path relative to root. |
+| `--active` | — | off | Set `archived: false` in generated frontmatter (default `true`). |
+| `--json` | `-j` | `false` | Emit machine-readable result. |
+| `--quiet` | `-q` | `false` | Suppress human-readable summary. |
+| `--help` | `-h` | — | Print usage and exit `0`. |
+
+Commands: `plan` (no writes), `migrate` (writes corpus + manifest), `verify`
+(read-only checksum/frontmatter check), `rollback` (restores from manifest).
+Exit codes: `0` success, `1` verification/drift/runtime error, `2` invalid args.
+
+### Programmatic CLI runners (`src/cli/`)
+
+`parseCliArguments` (`src/cli/args.mjs`) enforces unknown-option/command,
+missing-value, and duplicate-option rejection via `CliUsageError`. Three
+runners expose `{ report | preview, exitCode, stdout }` for use from a thin
+script or test harness:
+
+| Runner | Arguments | Options |
+| --- | --- | --- |
+| `runCheck` (`src/cli/check.mjs`) | `check` | `-r/--root`, `-b/--baseline`, `-m/--manifest`, `-j/--json`, `-q/--quiet`, `--strict` |
+| `runNormalize` (`src/cli/normalize.mjs`) | `normalize` | `-r/--root`, `-o/--out`, `-j/--json`, `-q/--quiet` |
+| `runReport` (`src/cli/report.mjs`) | `report` | `-r/--root`, `-o/--out`, `-b/--baseline`, `-m/--manifest`, `--format text\|json`, `-q/--quiet` |
+
+`--strict` promotes any non-pass `check` status to exit code `1`. `report`
+exits `1` only on `fail` status. `--out` on `normalize` writes the preview
+JSON, never the corpus.
+
+### Tests
+
+```bash
+npm test                     # all node --test suites
+node --test test/titles.test.mjs
+```
+
+Regression fixtures live in `test/fixtures/` and are isolated from the
+top-level corpus (see `test/fixtures/README.md`).
+
+## Configuration guide
+
+| File | Schema | Purpose |
+| --- | --- | --- |
+| `config/content-schema.json` | `1.0.0` (JSON Schema 2020-12) | Typed `ContentRecord` contract: `source`, `location`, `frontmatter`, `body`, `normalization`, `diagnostics`. All locations are 1-based line/column plus 0-based UTF-16 offsets. |
+| `config/validation-rules.json` | `1.0.0` | `strict`/`lenient` modes, numeric and regex limits, required/optional fields, allowed categories, unsafe path segments, and ordered rule descriptors referencing stable error codes. |
+| `config/content-categories.json` | `1.0.0` | Ordered taxonomy rules (`first match wins`) with `fallbackCategory: "general"`: `official`, `rankings`, `education`, `analysis`, `community`. |
+
+Key limits in `config/validation-rules.json`: `maxTitleLength: 240`,
+`maxFrontmatterBytes: 65536`, `maxFieldCount: 100`, `maxIdLength: 128`,
+`maxSlugLength: 200`, `maxFilenameLength: 255`, `maxPathDepth: 1`,
+`maxDiagnostics: 200`. Core loader defaults: `DEFAULT_MAX_CONTENT_BYTES`
+(5 MiB) and `DEFAULT_MAX_DIAGNOSTICS` (100).
+
+When adding a category to `config/content-categories.json`, also add its id to
+`categories.allowed` in `config/validation-rules.json` and record the
+classification impact in `CHANGELOG.md`. See
+[docs/content-schema.md](docs/content-schema.md) for complete field tables.
+
+## Error-code catalog
+
+Structured diagnostics use 20 stable codes from `ERROR_CATALOG`
+(`src/core/errors.mjs`), grouped into severities `info`, `warning`, `error`
+and categories `content`, `frontmatter`, `metadata`, `identity`, `path`,
+`limit`, `schema`. Highlights:
+
+| Code | Severity | Category | Recovery |
+| --- | --- | --- | --- |
+| `EMPTY_CONTENT` | error | content | `skip-record` |
+| `MALFORMED_FRONTMATTER` | error | frontmatter | `treat-as-body` |
+| `UNCLOSED_FRONTMATTER` | error | frontmatter | `treat-as-body` |
+| `MALFORMED_FRONTMATTER_LINE` | warning | frontmatter | `skip-record` |
+| `DUPLICATE_FRONTMATTER_KEY` | warning | frontmatter | `none` (last wins) |
+| `FRONTMATTER_TOO_LARGE` | error | limit | `skip-record` |
+| `MISSING_REQUIRED_FIELD` | error | metadata | `default-field` |
+| `INVALID_IDENTIFIER` | error | identity | `sanitize` |
+| `TITLE_TOO_LONG` | error | limit | `truncate` |
+| `INVALID_CATEGORY` | error | metadata | `default-field` |
+| `DUPLICATE_ID` / `DUPLICATE_SLUG` | error | identity | `sanitize` |
+| `UNSAFE_PATH_SEGMENT` | error | path | `skip-record` |
+| `INVALID_UTF8` | error | content | `sanitize` |
+| `CONTENT_TOO_LARGE` | error | limit | `skip-record` |
+| `LEADING_BOM` / `INVISIBLE_CHARACTER` | info | content | `none` |
+| `SCHEMA_VIOLATION` | error | schema | `skip-record` |
+
+CLI exit codes: `0` success, `1` validation/drift/I/O failure, `2` invalid CLI
+arguments. `formatValidationError` renders
+`line:column [SEVERITY][CODE] message`. For the complete catalog, recovery
+semantics, and rules for adding codes, see
+[docs/error-codes.md](docs/error-codes.md).
+
 ## Project layout
 
 ```text
