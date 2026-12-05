@@ -253,6 +253,12 @@ src/core/loader.mjs             buildContentRecord / loadContent / loadContentSy
 src/encoding.mjs                UTF-8 validation, BOM & zero-width detection, SHA-256
 src/titles.mjs                  filename parsing, normalization, duplicate grouping
 src/inventory.mjs               corpus scanning, inventory building, drift comparison
+src/taxonomy.mjs                ordered category rules + classification
+src/migration.mjs               frontmatter generation + reversible migration
+src/reporting/summary.mjs       diagnostic aggregation + report formatting
+config/content-schema.json      ContentRecord JSON Schema (1.0.0)
+config/validation-rules.json    limits, modes, rule descriptors (1.0.0)
+config/content-categories.json  ordered category taxonomy (1.0.0)
 content/inventory.json          checked-in baseline snapshot
 docs/migration-policy.md        non-destructive migration rules
 test/                           unit + CLI integration tests
