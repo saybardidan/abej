@@ -125,13 +125,14 @@ See [docs/migration-policy.md](docs/migration-policy.md) for invariants and
 node scripts/inventory-content.mjs [--root <dir>] [--out <file>] [--check] [--json] [--quiet] [--help]
 ```
 
-- `--root` / `-r`: directory to scan (default: repository root).
-- `--out` / `-o`: inventory JSON path (default: `content/inventory.json`).
-- `--check` / `-c`: compare against existing JSON and exit non-zero on drift;
-  never writes.
-- `--json` / `-j`: emit machine-readable summary to stdout.
-- `--quiet` / `-q`: suppress human-readable summary.
-- `--help` / `-h`: show usage.
+| Option | Alias | Default | Description |
+| --- | --- | --- | --- |
+| `--root <dir>` | `-r` | repository root | Directory to scan for top-level `*.md`. |
+| `--out <file>` | `-o` | `content/inventory.json` | Inventory JSON path; also the file read by `--check`. |
+| `--check` | `-c` | `false` | Compare checked-in JSON against live scan; never writes. |
+| `--json` | `-j` | `false` | Emit machine-readable summary to stdout. |
+| `--quiet` | `-q` | `false` | Suppress human-readable summary. |
+| `--help` | `-h` | — | Print usage and exit `0`. |
 
 Exit codes: `0` success, `1` drift or unreadable inventory in `--check`, `2`
 invalid CLI arguments.
