@@ -264,7 +264,8 @@ docs/architecture.md            layer map + lifecycle + extension points
 docs/content-schema.md          record, config, manifest & report schemas
 docs/error-codes.md             diagnostic catalog + exit codes
 docs/migration-policy.md        non-destructive migration rules
-test/                           unit + CLI integration tests
+CONTRIBUTING.md                 development & review workflow
+test/                           unit tests + isolated fixtures
 ```
 
 ## Inventory JSON shape
