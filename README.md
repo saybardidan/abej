@@ -309,5 +309,36 @@ test/                           unit tests + isolated fixtures
 
 Normalization (`normalizeTitle`, `titleKey`) is used only for duplicate
 detection and reporting; document bodies and filenames are never changed by
-this tool. See [docs/migration-policy.md](docs/migration-policy.md) for the
-full migration policy.
+this tool.
+
+## Migration notes
+
+All published schemas and snapshot formats are version `1.0.0`; no breaking
+schema or CLI behavior change has occurred yet. Versioned notes are kept in
+`CHANGELOG.md` under `### Migration notes` and cover:
+
+- **0.1.0 (2026-10-21):** baseline inventory snapshot (`content/inventory.json`),
+  `scripts/inventory-content.mjs`, `docs/migration-policy.md`, and the initial
+  test suites. No inherited Markdown file was modified.
+- **0.2.0–0.5.0 (2026-12-10):** addition of `config/*.json`, the core
+  `ContentRecord` pipeline (`src/core/`), taxonomy and migration modules,
+  shared CLI argument handling, and reporting. Document these commands with
+  their exact options and exit codes, and regenerate snapshots only when a
+  corpus/config change deliberately alters `corpusDigest`.
+
+Before any migration: run `npm run inventory:check` and `npm test`, then
+`node scripts/migrate-content.mjs plan` to review the manifest without writes.
+
+## Documentation index
+
+- [docs/architecture.md](docs/architecture.md) — modules, layering, lifecycle,
+  and extension points.
+- [docs/content-schema.md](docs/content-schema.md) — record, config, inventory,
+  manifest, preview, and report schemas.
+- [docs/error-codes.md](docs/error-codes.md) — diagnostic catalog, recovery
+  actions, and CLI exit codes.
+- [docs/migration-policy.md](docs/migration-policy.md) — baseline invariants and
+  non-destructive migration policy.
+- [CONTRIBUTING.md](CONTRIBUTING.md) — workflow, conventions, and review
+  checklist.
+- [CHANGELOG.md](CHANGELOG.md) — dated history and migration notes.
