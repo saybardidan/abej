@@ -46,3 +46,16 @@ export function fingerprintsFromMap(hashByName) {
       return { filename, sha256 };
     });
 }
+
+/** Return true when `entry` matches the current cache key and parses cleanly. */
+export function isCacheEntryFresh(entry, key) {
+  return Boolean(
+    entry &&
+    typeof entry === 'object' &&
+    entry.schemaVersion === CACHE_SCHEMA_VERSION &&
+    entry.key === key &&
+    entry.data !== undefined
+  );
+}
+
+/** Read a cached payload only when its key matches the current corpus state. */
