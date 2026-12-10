@@ -92,3 +92,17 @@ export async function writeCache(cachePath, key, data) {
   }
   return entry;
 }
+
+/**
+ * Load parsed data from cache on a key hit, otherwise compute it with `compute`
+ * and persist the result. `compute` receives no arguments and must be pure.
+ */
+export async function withCache(cachePath, key, compute) {
+  const cached = await readCache(cachePath, key);
+  if (cached !== null) {
+    return { data: cached, hit: true };
+  }
+  const data = await compute();
+  await writeCache(cachePath, key, data);
+  return { data, hit: false };
+}
