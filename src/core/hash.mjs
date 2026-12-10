@@ -21,3 +21,9 @@ export function createSha256() {
 export function sha256Hex(input) {
   return createSha256().update(input).digest('hex');
 }
+
+/**
+ * Compute a corpus-level digest from ordered `{ sha256, filename }` records.
+ * Rejects duplicate filenames and malformed checksums so the digest cannot
+ * silently depend on map insertion order or invalid input.
+ */
