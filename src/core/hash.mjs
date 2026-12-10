@@ -27,3 +27,26 @@ export function sha256Hex(input) {
  * Rejects duplicate filenames and malformed checksums so the digest cannot
  * silently depend on map insertion order or invalid input.
  */
+export function computeCorpusDigest(records) {
+  if (!Array.isArray(records)) {
+    throw new TypeError('computeCorpusDigest expects an array of records');
+  }
+  const hash = createSha256();
+  const seen = new Set();
+  for (const record of records) {
+    if (!record || typeof record.filename !== 'string' || !HASH_HEX_RE.test(record.sha256 ?? '')) {
+      throw new TypeError('computeCorpusDigest records need filename and 64-hex sha256');
+    }
+    if (seen.has(record.filename)) {
+      throw new Error(`Duplicate filename in corpus digest input: ${record.filename}`);
+    }
+    seen.add(record.filename);
+    hash.update(`${record.sha256}  ${record.filename}\n`, 'utf8');
+  }
+  return hash.digest('hex');
+}
+
+/**
+ * Compute a manifest corpus digest from ordered manifest documents keyed by
+ * `{ checksum, sourceFilename }` using the same format as inventory digests.
+ */
