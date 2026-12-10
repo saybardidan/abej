@@ -59,3 +59,36 @@ export function isCacheEntryFresh(entry, key) {
 }
 
 /** Read a cached payload only when its key matches the current corpus state. */
+export async function readCache(cachePath, key) {
+  try {
+    const entry = JSON.parse(await readFile(cachePath, 'utf8'));
+    return isCacheEntryFresh(entry, key) ? entry.data : null;
+  } catch (error) {
+    if (error.code === 'ENOENT' || error instanceof SyntaxError) return null;
+    throw error;
+  }
+}
+
+/** Write a deterministic, content-addressed cache entry. */
+export async function writeCache(cachePath, key, data) {
+  const target = resolve(cachePath);
+  const entry = {
+    schemaVersion: CACHE_SCHEMA_VERSION,
+    key,
+    data
+  };
+  await mkdir(dirname(target), { recursive: true });
+  const serialized = JSON.stringify(entry, null, 2) + '\n';
+  const tempPath = `${target}.${process.pid}.tmp`;
+  try {
+    await writeFile(tempPath, serialized, 'utf8');
+    await rename(tempPath, target);
+  } catch (error) {
+    try {
+      await writeFile(target, serialized, 'utf8');
+    } catch {
+      throw error;
+    }
+  }
+  return entry;
+}
