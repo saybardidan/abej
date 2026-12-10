@@ -11,3 +11,13 @@ import { createHash } from 'node:crypto';
 
 export const HASH_ALGORITHM = 'sha256';
 export const HASH_HEX_RE = /^[0-9a-f]{64}$/;
+
+/** Create a fresh SHA-256 Hash instance. */
+export function createSha256() {
+  return createHash(HASH_ALGORITHM);
+}
+
+/** SHA-256 of exact bytes (or string interpreted as UTF-8), lowercase hex. */
+export function sha256Hex(input) {
+  return createSha256().update(input).digest('hex');
+}
