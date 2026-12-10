@@ -50,3 +50,15 @@ export function computeCorpusDigest(records) {
  * Compute a manifest corpus digest from ordered manifest documents keyed by
  * `{ checksum, sourceFilename }` using the same format as inventory digests.
  */
+export function computeManifestDigest(documents) {
+  if (!Array.isArray(documents)) {
+    throw new TypeError('computeManifestDigest expects an array of documents');
+  }
+  const records = documents.map((doc) => {
+    if (!doc || typeof doc.sourceFilename !== 'string' || !HASH_HEX_RE.test(doc.checksum ?? '')) {
+      throw new TypeError('computeManifestDigest documents need sourceFilename and 64-hex checksum');
+    }
+    return { filename: doc.sourceFilename, sha256: doc.checksum };
+  });
+  return computeCorpusDigest(records);
+}
