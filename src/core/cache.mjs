@@ -18,3 +18,31 @@ export const CACHE_SCHEMA_VERSION = '1.0.0';
 export function compareNames(a, b) {
   return a < b ? -1 : a > b ? 1 : 0;
 }
+
+/**
+ * Derive a stable cache key from ordered document fingerprints.
+ * `fingerprints` is an array of `{ filename, sha256 }` objects.
+ */
+export function computeCacheKey(fingerprints, { namespace = 'corpus' } = {}) {
+  if (typeof namespace !== 'string' || !namespace) {
+    throw new TypeError('cache namespace must be a non-empty string');
+  }
+  const sorted = [...fingerprints].sort((a, b) => compareNames(a.filename, b.filename));
+  return `${CACHE_SCHEMA_VERSION}:${namespace}:${computeCorpusDigest(sorted)}`;
+}
+
+/** Build ordered fingerprints from a filename -> sha256 mapping. */
+export function fingerprintsFromMap(hashByName) {
+  if (!hashByName || typeof hashByName !== 'object' || Array.isArray(hashByName)) {
+    throw new TypeError('fingerprintsFromMap expects an object');
+  }
+  return Object.keys(hashByName)
+    .sort(compareNames)
+    .map((filename) => {
+      const sha256 = hashByName[filename];
+      if (!HASH_HEX_RE.test(sha256 ?? '')) {
+        throw new TypeError(`Invalid sha256 for ${filename}`);
+      }
+      return { filename, sha256 };
+    });
+}
