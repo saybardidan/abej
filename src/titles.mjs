@@ -11,6 +11,7 @@
  */
 
 import { ZERO_WIDTH_SET } from './encoding.mjs';
+import { compareNames } from './core/cache.mjs';
 
 const MARKDOWN_EXTENSION_RE = /\.md$/i;
 const SEPARATOR_RE = /[：:｜|]/;
