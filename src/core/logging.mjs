@@ -60,3 +60,28 @@ export function formatLogLine(level, message, fields = {}) {
 }
 
 /** Create a level-filtered logger that writes to an injected sink. */
+export function createLogger({
+  level = 'info',
+  sink = (line) => process.stderr.write(line + '\n')
+} = {}) {
+  if (!Object.hasOwn(LOG_LEVELS, level)) {
+    throw new RangeError(`Unsupported log level: ${level}`);
+  }
+  if (typeof sink !== 'function') {
+    throw new TypeError('Logger sink must be a function');
+  }
+  const threshold = LOG_LEVELS[level];
+  const emit = (name, message, fields) => {
+    if (LOG_LEVELS[name] < threshold) return null;
+    const line = formatLogLine(name, message, fields);
+    sink(line);
+    return line;
+  };
+  return {
+    level,
+    debug: (message, fields) => emit('debug', message, fields),
+    info: (message, fields) => emit('info', message, fields),
+    warn: (message, fields) => emit('warn', message, fields),
+    error: (message, fields) => emit('error', message, fields)
+  };
+}
