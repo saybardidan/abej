@@ -43,3 +43,20 @@ export function redactValue(value, { key = '' } = {}) {
 }
 
 /** Format a deterministic log line with sorted, redacted fields. */
+export function formatLogLine(level, message, fields = {}) {
+  if (!Object.hasOwn(LOG_LEVELS, level) || level === 'silent') {
+    throw new RangeError(`Unsupported log level: ${level}`);
+  }
+  if (typeof message !== 'string' || !message) {
+    throw new TypeError('Log message must be a non-empty string');
+  }
+  const safeMessage = message.replace(/\r?\n/g, ' ').replace(SECRET_VALUE_RE, REDACTED);
+  const entries = Object.entries(fields ?? {}).sort(([a], [b]) => compareNames(a, b));
+  if (entries.length === 0) return `[${level}] ${safeMessage}`;
+  const tail = entries
+    .map(([key, value]) => `${key}=${redactValue(value, { key })}`)
+    .join(' ');
+  return `[${level}] ${safeMessage} | ${tail}`;
+}
+
+/** Create a level-filtered logger that writes to an injected sink. */
